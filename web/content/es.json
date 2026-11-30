@@ -24,7 +24,7 @@
       "text": "Marca cuánto se mueve la imagen y las estelas que deja."
     }
   ],
-  "download_intro": "Android 10 (API 29) o posterior; en prueba abierta en Google Play o como APK en GitHub; iOS todavía no está publicado. El comportamiento de la cámara y el rendimiento pueden variar según el dispositivo.",
+  "download_intro": "Android 10 (API 29) o posterior; en Google Play o como APK en GitHub; iOS todavía no está publicado. El comportamiento de la cámara y el rendimiento pueden variar según el dispositivo.",
   "android_note": "Android 10 o posterior",
   "closed_test_note": "Usa la misma cuenta de Google en los tres pasos.",
   "ios_note": "Aún no publicada",
@@ -167,7 +167,7 @@
     },
     {
       "question": "¿Está en Google Play o en la App Store?",
-      "answer": "Sonoglitch está en prueba abierta en Google Play y como APK en GitHub. iOS aún no está publicado, y no está previsto publicarla en F-Droid."
+      "answer": "Sonoglitch está en Google Play y como APK en GitHub. iOS aún no está publicado, y no está previsto publicarla en F-Droid."
     },
     {
       "question": "¿Puedo pasar de la app de Google Play al APK de GitHub?",

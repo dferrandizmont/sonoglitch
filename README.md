@@ -27,7 +27,7 @@ layout, then save it to the gallery or share it.
   <a href="https://github.com/dferrandizmont/sonoglitch/releases"><img src="https://img.shields.io/badge/Available_on-GitHub-181717?logo=github&amp;style=for-the-badge" alt="Available on GitHub"></a>
 </p>
 
-Android 10 (API 29) or newer; in open testing on Google Play and as an APK on
+Android 10 (API 29) or newer; on Google Play and as an APK on
 GitHub; iOS is not released yet. Camera behaviour and performance may vary by
 device.
 

@@ -24,7 +24,7 @@
       "text": "Sets how much the picture moves and the trails it leaves."
     }
   ],
-  "download_intro": "Android 10 (API 29) or newer; in open testing on Google Play, or as an APK on GitHub; iOS is not released yet. Camera behaviour and performance may vary by device.",
+  "download_intro": "Android 10 (API 29) or newer; on Google Play, or as an APK on GitHub; iOS is not released yet. Camera behaviour and performance may vary by device.",
   "android_note": "Android 10 or newer",
   "closed_test_note": "Use the same Google account in all three steps.",
   "ios_note": "Not released yet",
@@ -167,7 +167,7 @@
     },
     {
       "question": "Is it on Google Play or the App Store?",
-      "answer": "Sonoglitch is in open testing on Google Play and as an APK on GitHub. iOS is not released yet, and Sonoglitch is not planned for F-Droid."
+      "answer": "Sonoglitch is on Google Play and as an APK on GitHub. iOS is not released yet, and Sonoglitch is not planned for F-Droid."
     },
     {
       "question": "Can I switch between the Google Play app and the GitHub APK?",

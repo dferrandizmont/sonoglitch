@@ -11,6 +11,7 @@ test builds, and 1.0.0 is the first regular version.
 
 ## Unreleased
 
+- Sonoglitch is now available on Google Play.
 - Website: the APK on GitHub and Google Play sit side by side in the Android downloads.
 
 ## 1.0.0 · 2026-11-23

@@ -27,7 +27,7 @@ foto, elige el recorte y la composición, y guárdala en la galería o compárte
   <a href="https://github.com/dferrandizmont/sonoglitch/releases"><img src="https://img.shields.io/badge/Disponible_en-GitHub-181717?logo=github&amp;style=for-the-badge" alt="Disponible en GitHub"></a>
 </p>
 
-Android 10 (API 29) o posterior; en prueba abierta en Google Play y como APK en
+Android 10 (API 29) o posterior; en Google Play y como APK en
 GitHub; iOS todavía no está publicado. El comportamiento de la cámara y el
 rendimiento pueden variar según el dispositivo.
 
