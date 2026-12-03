@@ -82,6 +82,7 @@ la `1.0.0` es la primera versión normal.
 | 23-nov-2026 | Google Play (prueba interna y abierta, app nueva `es.sonoglitch.android`) | 1.0.0 | 27 | `08a8d30` | AAB de la build 27, compilado en local, clave de subida | Prueba interna publicada; prueba abierta (178 países + resto del mundo) enviada a revisión con la ficha | `mapping.txt` subido; símbolos nativos dentro del AAB |
 | 30-nov-2026 | Google Play (prueba abierta) | 1.0.0 | 27 | `08a8d30` | El mismo AAB de la build 27 | Aprobada por Google y publicada (publicación gestionada desactivada); la ficha pública muestra «Descargar» | — |
 | 30-nov-2026 | Google Play (producción) | 1.0.0 | 27 | `08a8d30` | El mismo AAB de la build 27, promocionado desde la prueba abierta con la API (100 %); países de producción iguales que la prueba abierta, más el resto del mundo; clave de firma de Play `B6:3C…5A:49` (la nuestra) | Aprobada y publicada el mismo día | — |
+| 03-dic-2026 | Google Play (producción) | 1.0.1 | 28 | `bf43c8e` | AAB de la build 28 (SHA-256 `afbd519f…`), compilado en local, clave de subida; subido con `play-upload.py` (`--status completed`) | En revisión | `mapping.txt` y símbolos nativos subidos |
 
 Todavía no hay ninguna subida a TestFlight. El AAB de la build 19 se compiló en local con la clave de subida
 (27-oct-2026, commit `de7defc`) y **no se subió**: quedó obsoleto. Los símbolos nativos van dentro del AAB

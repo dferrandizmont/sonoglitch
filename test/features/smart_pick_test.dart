@@ -11,7 +11,7 @@ void main() {
     (AmbientState(noise: 0.1, light: 0.9), StyleAmbience.calmBright, 'prism'),
     (AmbientState(noise: 0.1, light: 0.1), StyleAmbience.calmDark, 'thermal'),
     (AmbientState(noise: 0.8, light: 0.9), StyleAmbience.loud, 'static'),
-    (AmbientState(motion: 0.8), StyleAmbience.moving, 'datamosh'),
+    (AmbientState(motion: 0.8), StyleAmbience.moving, 'tape'),
     (AmbientState(noise: 0.4), StyleAmbience.mixed, 'phosphor'),
   ];
   final registry = [
@@ -109,21 +109,18 @@ void main() {
     );
   });
 
-  test(
-    'production movement falls back to Tape while Datamosh is unfinished',
-    () {
-      expect(
-        kRegisteredStyles
-            .singleWhere((style) => style.id == 'datamosh')
-            .isPlaceholder,
-        isTrue,
-      );
-      expect(
-        pickStyle(const AmbientState(noise: 0, motion: 1), kStyles).id,
-        'tape',
-      );
-    },
-  );
+  test('all preferred styles are registered and shipped', () {
+    for (final ambience in StyleAmbience.values) {
+      for (final id in preferredStyleIds(ambience)) {
+        expect(
+          kRegisteredStyles
+              .singleWhere((style) => style.id == id)
+              .isPlaceholder,
+          isFalse,
+        );
+      }
+    }
+  });
 
   test('raw readings do not override the normalized signals', () {
     expect(

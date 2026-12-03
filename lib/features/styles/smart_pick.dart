@@ -31,13 +31,7 @@ StyleDefinition pickStyle(AmbientState state, List<StyleDefinition> styles) {
   if (styles.isEmpty) {
     throw ArgumentError.value(styles, 'styles', 'Must not be empty');
   }
-  final preferredIds = switch (classifyAmbience(state)) {
-    StyleAmbience.loud => const ['static', 'ripple', 'tape'],
-    StyleAmbience.moving => const ['datamosh', 'tape'],
-    StyleAmbience.calmBright => const ['prism', 'phosphor', 'tape'],
-    StyleAmbience.calmDark => const ['thermal', 'tape', 'phosphor'],
-    StyleAmbience.mixed => const ['phosphor', 'tape'],
-  };
+  final preferredIds = preferredStyleIds(classifyAmbience(state));
   for (final id in preferredIds) {
     for (final style in styles) {
       if (style.id == id) return style;
@@ -45,3 +39,12 @@ StyleDefinition pickStyle(AmbientState state, List<StyleDefinition> styles) {
   }
   return styles.first;
 }
+
+/// Ordered preferences for each ambience.
+List<String> preferredStyleIds(StyleAmbience ambience) => switch (ambience) {
+  StyleAmbience.loud => const ['static', 'ripple', 'tape'],
+  StyleAmbience.moving => const ['tape', 'prism'],
+  StyleAmbience.calmBright => const ['prism', 'phosphor', 'tape'],
+  StyleAmbience.calmDark => const ['thermal', 'tape', 'phosphor'],
+  StyleAmbience.mixed => const ['phosphor', 'tape'],
+};

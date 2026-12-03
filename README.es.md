@@ -100,6 +100,9 @@ servidores.
 
 ## Novedades
 
+**1.0.1** (2026-12-03): el botón de permisos de cámara y micrófono ya no se queda cargando en el primer
+arranque, y las respuestas de soporte salen ya sin ningún seguimiento (política de privacidad del 2026-12-03).
+
 **1.0.0** (2026-11-23): Sonoglitch pasa a una ficha nueva de Google Play y a un paquete Android nuevo
 (`es.sonoglitch.android`), en una prueba abierta en la que puede entrar cualquiera. Si tienes la app de prueba antigua
 o un APK anterior, instala la nueva y desinstala la antigua: las fotos siguen en la galería y solo se pierden los ajustes.

@@ -1,0 +1,1 @@
+Fixes the camera and microphone permission button, which could stay on a spinner on first launch. The privacy policy is updated: support replies now go out without any tracking.

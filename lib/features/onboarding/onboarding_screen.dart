@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../l10n/app_localizations.dart';
@@ -29,59 +31,125 @@ class OnboardingScreen extends StatefulWidget {
   State<OnboardingScreen> createState() => _OnboardingScreenState();
 }
 
-class _OnboardingScreenState extends State<OnboardingScreen> {
+class _OnboardingScreenState extends State<OnboardingScreen>
+    with WidgetsBindingObserver {
   bool _checking = true;
   bool _busy = false;
   bool _cameraGranted = false;
   bool _microphoneGranted = false;
   bool _cameraPermanentlyDenied = false;
   bool _requested = false;
+  int _requestId = 0;
+  bool _leftForeground = false;
+  bool _foreground = true;
+  bool _continued = false;
+  Timer? _recoveryTimer;
+  Timer? _requestTimeoutTimer;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _check();
   }
 
+  @override
+  void dispose() {
+    _cancelRecoveryTimer();
+    _cancelRequestTimeoutTimer();
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _foreground = true;
+      final requestId = _requestId;
+      final recover = _busy && _leftForeground;
+      _leftForeground = false;
+      unawaited(_check());
+      if (recover) {
+        // Give a dismissed system dialog time to deliver its result.
+        _cancelRecoveryTimer();
+        _recoveryTimer = Timer(const Duration(seconds: 1), () {
+          _recoveryTimer = null;
+          if (!mounted || !_foreground || !_busy || requestId != _requestId) {
+            return;
+          }
+          _cancelRequestTimeoutTimer();
+          setState(() {
+            _requestId++;
+            _busy = false;
+          });
+        });
+      }
+    } else if (state == AppLifecycleState.inactive ||
+        state == AppLifecycleState.paused ||
+        state == AppLifecycleState.hidden) {
+      _foreground = false;
+      _cancelRecoveryTimer();
+      if (_busy) _leftForeground = true;
+    }
+  }
+
   Future<void> _check() async {
-    final camera = await widget.permissions.isGranted(AppPermission.camera);
-    final microphone = await widget.permissions.isGranted(
-      AppPermission.microphone,
-    );
+    bool camera;
+    bool microphone;
+    try {
+      camera = await widget.permissions.isGranted(AppPermission.camera);
+      if (!mounted) return;
+      microphone = await widget.permissions.isGranted(AppPermission.microphone);
+    } catch (_) {
+      camera = false;
+      microphone = false;
+    }
     if (!mounted) return;
     if (camera && microphone) {
       // The screen is not needed at all.
-      setState(() => _checking = false);
-      widget.onContinue(true);
+      setState(() {
+        _checking = false;
+        _busy = false;
+        _requestId++;
+      });
+      _continue(true);
       return;
     }
     setState(() {
       _cameraGranted = camera;
       _microphoneGranted = microphone;
+      if (camera) _cameraPermanentlyDenied = false;
       _checking = false;
     });
   }
 
   Future<void> _request() async {
-    if (_busy) return;
+    if (_busy || _checking || !_foreground) return;
     setState(() => _busy = true);
-
-    final camera = await widget.permissions.request(AppPermission.camera);
-    final microphone = await widget.permissions.request(
-      AppPermission.microphone,
-    );
-
-    if (!mounted) return;
-    setState(() {
-      _busy = false;
-      _requested = true;
-      _cameraGranted = camera.granted;
-      _microphoneGranted = microphone.granted;
-      _cameraPermanentlyDenied = camera.permanentlyDenied;
-    });
-
-    if (camera.granted && microphone.granted) {
-      widget.onContinue(microphone.granted);
+    final requestId = ++_requestId;
+    try {
+      final camera = await _requestWithTimeout(AppPermission.camera);
+      if (!mounted || requestId != _requestId) return;
+      final microphone = await _requestWithTimeout(AppPermission.microphone);
+      if (!mounted || requestId != _requestId) return;
+      setState(() {
+        _requested = true;
+        _cameraGranted = camera.granted;
+        _microphoneGranted = microphone.granted;
+        _cameraPermanentlyDenied = camera.permanentlyDenied;
+      });
+      if (camera.granted && microphone.granted) {
+        _continue(true);
+      }
+    } catch (_) {
+      if (mounted && requestId == _requestId) {
+        unawaited(_check());
+      }
+    } finally {
+      if (mounted && requestId == _requestId) {
+        _cancelRecoveryTimer();
+        setState(() => _busy = false);
+      }
     }
   }
 
@@ -89,6 +157,49 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     await widget.permissions.openSettings();
     if (!mounted) return;
     await _check();
+  }
+
+  void _continue(bool microphoneGranted) {
+    if (!mounted || _continued) return;
+    _continued = true;
+    _cancelRecoveryTimer();
+    _cancelRequestTimeoutTimer();
+    widget.onContinue(microphoneGranted);
+  }
+
+  void _cancelRecoveryTimer() {
+    _recoveryTimer?.cancel();
+    _recoveryTimer = null;
+  }
+
+  Future<PermissionResult> _requestWithTimeout(AppPermission permission) {
+    _cancelRequestTimeoutTimer();
+    final request = widget.permissions.request(permission);
+    final result = Completer<PermissionResult>();
+    final timer = Timer(const Duration(seconds: 20), () {
+      if (!result.isCompleted) {
+        result.completeError(TimeoutException('Permission request timed out'));
+      }
+    });
+    _requestTimeoutTimer = timer;
+    request.then(
+      (value) {
+        if (!result.isCompleted) result.complete(value);
+      },
+      onError: (Object error, StackTrace stackTrace) {
+        if (!result.isCompleted) result.completeError(error, stackTrace);
+      },
+    );
+    return result.future.whenComplete(() {
+      if (identical(_requestTimeoutTimer, timer)) {
+        _cancelRequestTimeoutTimer();
+      }
+    });
+  }
+
+  void _cancelRequestTimeoutTimer() {
+    _requestTimeoutTimer?.cancel();
+    _requestTimeoutTimer = null;
   }
 
   @override
@@ -209,7 +320,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                                 busy: _busy,
                                 onPressed: _microphoneGranted
                                     ? _request
-                                    : () => widget.onContinue(false),
+                                    : () => _continue(false),
                               ),
                             ],
                             const SizedBox(height: AppTheme.spaceSm),

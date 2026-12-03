@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sonoglitch/features/onboarding/onboarding_screen.dart';
@@ -19,17 +21,22 @@ class FakePermissionGateway implements PermissionGateway {
 
   final List<AppPermission> requested = [];
   int settingsOpened = 0;
+  Future<bool> Function(AppPermission)? checkOverride;
+  Future<PermissionResult> Function(AppPermission)? requestOverride;
 
   @override
   Future<bool> isGranted(AppPermission permission) async =>
-      switch (permission) {
-        AppPermission.camera => cameraGranted,
-        AppPermission.microphone => microphoneGranted,
-      };
+      checkOverride != null
+      ? await checkOverride!(permission)
+      : switch (permission) {
+          AppPermission.camera => cameraGranted,
+          AppPermission.microphone => microphoneGranted,
+        };
 
   @override
   Future<PermissionResult> request(AppPermission permission) async {
     requested.add(permission);
+    if (requestOverride != null) return requestOverride!(permission);
     final granted = switch (permission) {
       AppPermission.camera => cameraGranted,
       AppPermission.microphone => microphoneGranted,
@@ -55,6 +62,7 @@ Future<void> pumpOnboarding(
   required void Function(bool microphoneGranted) onContinue,
   double textScale = 1,
   Locale? locale,
+  bool settle = true,
 }) async {
   await tester.pumpWidget(
     MaterialApp(
@@ -72,10 +80,238 @@ Future<void> pumpOnboarding(
       home: OnboardingScreen(permissions: gateway, onContinue: onContinue),
     ),
   );
-  await tester.pumpAndSettle();
+  if (settle) await tester.pumpAndSettle();
 }
 
 void main() {
+  testWidgets('a request error leaves the button available', (tester) async {
+    final gateway = FakePermissionGateway()
+      ..requestOverride = (_) => Future.error(StateError('request failed'));
+    await pumpOnboarding(tester, gateway, onContinue: (_) {});
+    await tester.tap(find.byType(FilledButton));
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<FilledButton>(find.byType(FilledButton)).onPressed,
+      isNotNull,
+    );
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a timed out request allows retry and checks permissions', (
+    tester,
+  ) async {
+    final pending = Completer<PermissionResult>();
+    var checks = 0;
+    final gateway = FakePermissionGateway()
+      ..checkOverride = (_) async {
+        checks++;
+        return false;
+      }
+      ..requestOverride = (_) => pending.future;
+    await pumpOnboarding(tester, gateway, onContinue: (_) {});
+    await tester.tap(find.byType(FilledButton));
+    await tester.pump();
+    expect(
+      tester.widget<FilledButton>(find.byType(FilledButton)).onPressed,
+      isNull,
+    );
+    await tester.pump(const Duration(seconds: 21));
+    await tester.pump();
+    expect(checks, 4);
+    expect(
+      tester.widget<FilledButton>(find.byType(FilledButton)).onPressed,
+      isNotNull,
+    );
+    await tester.tap(find.byType(FilledButton));
+    await tester.pump();
+    expect(gateway.requested.length, 2);
+    await tester.pump(const Duration(seconds: 21));
+    await tester.pump();
+  });
+
+  testWidgets('initial check hides the request button', (tester) async {
+    final pending = Completer<bool>();
+    final gateway = FakePermissionGateway()
+      ..checkOverride = (_) => pending.future;
+    await pumpOnboarding(tester, gateway, onContinue: (_) {}, settle: false);
+    expect(find.byType(FilledButton), findsNothing);
+    expect(gateway.requested, isEmpty);
+    pending.complete(false);
+    await tester.pumpAndSettle();
+    expect(find.byType(FilledButton), findsOneWidget);
+  });
+
+  testWidgets('resume checks permissions and recovers a stuck request', (
+    tester,
+  ) async {
+    final pending = Completer<PermissionResult>();
+    var checks = 0;
+    final gateway = FakePermissionGateway()
+      ..checkOverride = (_) async {
+        checks++;
+        return false;
+      }
+      ..requestOverride = (_) => pending.future;
+    await pumpOnboarding(tester, gateway, onContinue: (_) {});
+    await tester.tap(find.byType(FilledButton));
+    await tester.pump();
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pump();
+    expect(gateway.requested, [AppPermission.camera]);
+    expect(
+      tester.widget<FilledButton>(find.byType(FilledButton)).onPressed,
+      isNull,
+    );
+    await tester.pump(const Duration(seconds: 2));
+    expect(checks, 4);
+    expect(
+      tester.widget<FilledButton>(find.byType(FilledButton)).onPressed,
+      isNotNull,
+    );
+    await tester.pump(const Duration(seconds: 20));
+  });
+
+  testWidgets('double tap starts only one request', (tester) async {
+    final pending = Completer<PermissionResult>();
+    final gateway = FakePermissionGateway()
+      ..requestOverride = (_) => pending.future;
+    await pumpOnboarding(tester, gateway, onContinue: (_) {});
+    await tester.tap(find.byType(FilledButton));
+    await tester.tap(find.byType(FilledButton));
+    await tester.pump();
+    expect(gateway.requested, [AppPermission.camera]);
+    await tester.pump(const Duration(seconds: 21));
+    await tester.pump();
+  });
+
+  testWidgets('request and resume check continue only once', (tester) async {
+    final microphoneRequest = Completer<PermissionResult>();
+    var permissionsGranted = false;
+    final gateway = FakePermissionGateway()
+      ..checkOverride = (_) async {
+        return permissionsGranted;
+      }
+      ..requestOverride = (permission) async {
+        if (permission == AppPermission.camera) {
+          return const PermissionResult(
+            permission: AppPermission.camera,
+            granted: true,
+            permanentlyDenied: false,
+          );
+        }
+        return microphoneRequest.future;
+      };
+    var continueCount = 0;
+    await pumpOnboarding(tester, gateway, onContinue: (_) => continueCount++);
+    expect(continueCount, 0);
+    await tester.tap(find.byType(FilledButton));
+    await tester.pump();
+    expect(gateway.requested, [AppPermission.camera, AppPermission.microphone]);
+
+    permissionsGranted = true;
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpAndSettle();
+    expect(continueCount, 1);
+
+    microphoneRequest.complete(
+      const PermissionResult(
+        permission: AppPermission.microphone,
+        granted: true,
+        permanentlyDenied: false,
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(continueCount, 1);
+  });
+
+  testWidgets('a new permission dialog cancels the previous recovery timer', (
+    tester,
+  ) async {
+    final microphoneRequest = Completer<PermissionResult>();
+    final gateway = FakePermissionGateway()
+      ..checkOverride = (_) async {
+        return false;
+      }
+      ..requestOverride = (permission) async {
+        if (permission == AppPermission.camera) {
+          return const PermissionResult(
+            permission: AppPermission.camera,
+            granted: true,
+            permanentlyDenied: false,
+          );
+        }
+        return microphoneRequest.future;
+      };
+    await pumpOnboarding(tester, gateway, onContinue: (_) {});
+    await tester.tap(find.byType(FilledButton));
+    await tester.pump();
+
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pump(const Duration(milliseconds: 500));
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pump(const Duration(milliseconds: 600));
+
+    expect(
+      tester.widget<FilledButton>(find.byType(FilledButton)).onPressed,
+      isNull,
+    );
+    expect(gateway.requested, [AppPermission.camera, AppPermission.microphone]);
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(
+      tester.widget<FilledButton>(find.byType(FilledButton)).onPressed,
+      isNotNull,
+    );
+    microphoneRequest.complete(
+      const PermissionResult(
+        permission: AppPermission.microphone,
+        granted: false,
+        permanentlyDenied: false,
+      ),
+    );
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('resume clears permanent denial after camera access is granted', (
+    tester,
+  ) async {
+    final gateway = FakePermissionGateway(cameraPermanentlyDenied: true);
+    await pumpOnboarding(tester, gateway, onContinue: (_) {});
+    await tester.tap(find.byType(FilledButton));
+    await tester.pumpAndSettle();
+    expect(find.text('Open system settings'), findsOneWidget);
+
+    gateway.cameraGranted = true;
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpAndSettle();
+    expect(find.text('Open system settings'), findsNothing);
+    expect(find.text('Continue without microphone'), findsOneWidget);
+  });
+
+  testWidgets('disposing cancels pending recovery and request timers', (
+    tester,
+  ) async {
+    final pending = Completer<PermissionResult>();
+    final gateway = FakePermissionGateway()
+      ..checkOverride = (_) async {
+        return false;
+      }
+      ..requestOverride = (_) => pending.future;
+    await pumpOnboarding(tester, gateway, onContinue: (_) {});
+    await tester.tap(find.byType(FilledButton));
+    await tester.pump();
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pump(const Duration(milliseconds: 300));
+    // Teardown fails if a recovery or timeout timer is still pending.
+    await tester.pumpWidget(const SizedBox.shrink());
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('first launch hides both warnings until a real denial', (
     tester,
   ) async {

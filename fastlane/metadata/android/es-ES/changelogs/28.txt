@@ -1,0 +1,1 @@
+Corrige el botón de permisos de cámara y micrófono, que podía quedarse cargando en el primer arranque. La política de privacidad se actualiza: las respuestas de soporte salen ya sin ningún seguimiento.

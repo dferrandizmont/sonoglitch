@@ -98,6 +98,9 @@ processing is local, with no accounts, no ads, no analytics and no servers.
 
 ## What's new
 
+**1.0.1** (2026-12-03): the camera and microphone permission button no longer stays on a spinner on first
+launch, and support replies now go out without any tracking (privacy policy of 2026-12-03).
+
 **1.0.0** (2026-11-23): Sonoglitch moves to a new Google Play listing and Android package (`es.sonoglitch.android`),
 in an open test anyone can join. If you have the old test app or an older APK, install the new one and uninstall the
 old one: photos stay in the gallery, only settings are lost.

@@ -11,6 +11,10 @@ test builds, and 1.0.0 is the first regular version.
 
 ## Unreleased
 
+## 1.0.1 · 2026-12-03
+
+- Fixed: the camera and microphone permission button could stay on a spinner on first launch.
+- Privacy policy (2026-12-03): support replies now go out through Cloudflare Email Sending, with no tracking; Resend and Brevo are no longer used.
 - Sonoglitch is now available on Google Play.
 - Website: the APK on GitHub and Google Play sit side by side in the Android downloads.
 
