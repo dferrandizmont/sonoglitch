@@ -6,6 +6,7 @@ import '../../export/export_file_type.dart';
 import '../../export/export_layout.dart';
 import '../../export/export_quality.dart';
 import 'preferences_store.dart';
+import 'self_timer.dart';
 
 /// The settings of the app, kept in the shared preferences.
 ///
@@ -114,6 +115,41 @@ class AppSettings extends ChangeNotifier {
     await store.setBool(contextLineKey, value);
   }
 
+  /// Key of the switch that shows the rule-of-thirds grid.
+  static const gridKey = 'settings.grid';
+  bool _gridEnabled = false;
+
+  /// Whether the viewfinder shows the rule-of-thirds grid.
+  ///
+  /// The grid only helps to frame: it is never part of the photo.
+  bool get gridEnabled => _gridEnabled;
+
+  /// Shows or hides the grid of the viewfinder.
+  Future<void> setGridEnabled(bool value) async {
+    if (_gridEnabled == value) return;
+    _gridEnabled = value;
+    notifyListeners();
+    await store.setBool(gridKey, value);
+  }
+
+  /// Key of the self-timer of the shutter.
+  static const selfTimerKey = 'settings.selfTimer';
+  SelfTimer _selfTimer = SelfTimer.off;
+
+  /// The delay of the manual shutter, off by default.
+  ///
+  /// It never applies to the auto shot, which already waits for its own
+  /// moment.
+  SelfTimer get selfTimer => _selfTimer;
+
+  /// Remembers the self-timer chosen in the viewfinder.
+  Future<void> setSelfTimer(SelfTimer value) async {
+    if (_selfTimer == value) return;
+    _selfTimer = value;
+    notifyListeners();
+    await store.setString(selfTimerKey, value.name);
+  }
+
   bool _watermarkEnabled = true;
   bool _diagnosticsEnabled = false;
   bool _tipsSeen = false;
@@ -153,6 +189,7 @@ class AppSettings extends ChangeNotifier {
       contextLineKey,
       defaultValue: false,
     );
+    _gridEnabled = await store.getBool(gridKey, defaultValue: false);
     // The panel is off by default, unless the build asks for it.
     _diagnosticsEnabled = await store.getBool(
       diagnosticsKey,
@@ -163,6 +200,7 @@ class AppSettings extends ChangeNotifier {
       momentKeepArmedKey,
       defaultValue: false,
     );
+    _selfTimer = SelfTimer.fromName(await store.getString(selfTimerKey));
     final quality = await store.getString(exportQualityKey);
     _exportQuality = ExportQuality.values.firstWhere(
       (value) => value.name == quality,

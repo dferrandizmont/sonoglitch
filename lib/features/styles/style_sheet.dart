@@ -68,17 +68,23 @@ class StyleSheet extends StatelessWidget {
                 child: Row(
                   children: [
                     Expanded(
-                      child: Text(
-                        l10n.stylesTitle,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: AppTheme.sheetTitle,
+                      child: Semantics(
+                        header: true,
+                        child: Text(
+                          l10n.stylesTitle,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppTheme.sheetTitle,
+                        ),
                       ),
                     ),
                     const SizedBox(width: AppTheme.spaceSm),
-                    Text(
-                      styles.length.toString().padLeft(2, '0'),
-                      style: AppTheme.readoutSmall,
+                    // The count is a figure of the instrument: the list says it.
+                    ExcludeSemantics(
+                      child: Text(
+                        styles.length.toString().padLeft(2, '0'),
+                        style: AppTheme.readoutSmall,
+                      ),
                     ),
                   ],
                 ),
@@ -240,7 +246,7 @@ class _Action extends StatelessWidget {
 }
 
 /// A numbered style row, shared by the picker and the styles screen.
-class StyleTile extends StatelessWidget {
+class StyleTile extends StatefulWidget {
   const StyleTile({
     super.key,
     required this.style,
@@ -261,25 +267,54 @@ class StyleTile extends StatelessWidget {
   final int? index;
 
   @override
+  State<StyleTile> createState() => _StyleTileState();
+}
+
+class _StyleTileState extends State<StyleTile> {
+  bool _hasFocus = false;
+
+  @override
   Widget build(BuildContext context) {
-    final position = index ?? kStyles.indexWhere((item) => item.id == style.id);
+    final style = widget.style;
+    final description = widget.description;
+    final isSelected = widget.isSelected;
+    final selectedBadgeLabel = widget.selectedBadgeLabel;
+    final position =
+        widget.index ?? kStyles.indexWhere((item) => item.id == style.id);
+    // One spoken line per style: its name and what it does. The number, the
+    // check and the badge only repeat what the position and the selected
+    // state of the node already say, so the row is excluded below. The
+    // InkWell keeps its own focus and tap semantics, merged into this node.
     return Semantics(
       container: true,
       button: true,
       selected: isSelected,
-      label: style.name,
+      label: '${style.name}. $description',
       child: InkWell(
-        onTap: onTap,
+        onTap: widget.onTap,
+        onFocusChange: (hasFocus) {
+          if (_hasFocus != hasFocus) setState(() => _hasFocus = hasFocus);
+        },
         highlightColor: AppTheme.pressedOverlay,
         splashColor: AppTheme.pressedOverlay,
-        focusColor: AppTheme.focusOverlay,
+        focusColor: isSelected ? Colors.transparent : AppTheme.focusOverlay,
         child: Ink(
           decoration: BoxDecoration(
             color: isSelected ? AppTheme.accentTint : AppTheme.surface,
             border: Border(
+              top: BorderSide(
+                color: _hasFocus ? AppTheme.accent : Colors.transparent,
+                width: AppTheme.borderWidth,
+              ),
               left: BorderSide(
-                color: isSelected ? AppTheme.accent : AppTheme.surface,
-                width: AppTheme.space2xs,
+                color: _hasFocus || isSelected
+                    ? AppTheme.accent
+                    : AppTheme.surface,
+                width: _hasFocus ? AppTheme.borderWidth : AppTheme.space2xs,
+              ),
+              right: BorderSide(
+                color: _hasFocus ? AppTheme.accent : Colors.transparent,
+                width: AppTheme.borderWidth,
               ),
               bottom: const BorderSide(color: AppTheme.outline),
             ),
@@ -293,49 +328,51 @@ class StyleTile extends StatelessWidget {
                 horizontal: AppTheme.spaceMd,
                 vertical: AppTheme.spaceSm,
               ),
-              child: Row(
-                children: [
-                  SizedBox(
-                    width: AppTheme.spaceLg + AppTheme.spaceXs,
-                    child: ExcludeSemantics(
-                      child: Text(
-                        (position + 1).toString().padLeft(2, '0'),
-                        style: AppTheme.readoutSmall,
+              child: ExcludeSemantics(
+                child: Row(
+                  children: [
+                    SizedBox(
+                      width: AppTheme.spaceLg + AppTheme.spaceXs,
+                      child: ExcludeSemantics(
+                        child: Text(
+                          (position + 1).toString().padLeft(2, '0'),
+                          style: AppTheme.readoutSmall,
+                        ),
                       ),
                     ),
-                  ),
-                  Expanded(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          style.name,
-                          style: AppTheme.readout.copyWith(
-                            fontFeatures: const [],
-                            fontWeight: isSelected
-                                ? FontWeight.w600
-                                : FontWeight.w500,
+                    Expanded(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            style.name,
+                            style: AppTheme.readout.copyWith(
+                              fontFeatures: const [],
+                              fontWeight: isSelected
+                                  ? FontWeight.w600
+                                  : FontWeight.w500,
+                            ),
                           ),
-                        ),
-                        const SizedBox(height: AppTheme.space2xs),
-                        Text(description, style: AppTheme.bodySmall),
-                        if (isSelected && selectedBadgeLabel != null) ...[
-                          const SizedBox(height: AppTheme.spaceXs),
-                          _SelectedBadge(label: selectedBadgeLabel!),
+                          const SizedBox(height: AppTheme.space2xs),
+                          Text(description, style: AppTheme.bodySmall),
+                          if (isSelected && selectedBadgeLabel != null) ...[
+                            const SizedBox(height: AppTheme.spaceXs),
+                            _SelectedBadge(label: selectedBadgeLabel),
+                          ],
                         ],
-                      ],
+                      ),
                     ),
-                  ),
-                  if (isSelected) ...[
-                    const SizedBox(width: AppTheme.spaceSm),
-                    const Icon(
-                      Icons.check,
-                      size: AppTheme.overlayIconSize,
-                      color: AppTheme.accent,
-                    ),
+                    if (isSelected) ...[
+                      const SizedBox(width: AppTheme.spaceSm),
+                      const Icon(
+                        Icons.check,
+                        size: AppTheme.overlayIconSize,
+                        color: AppTheme.accent,
+                      ),
+                    ],
                   ],
-                ],
+                ),
               ),
             ),
           ),

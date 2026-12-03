@@ -1,9 +1,12 @@
 import 'dart:async';
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 
 import '../../l10n/app_localizations.dart';
 import '../../theme/app_theme.dart';
+import '../demo/demo_screen.dart';
+import '../result/result_style_stills.dart';
 import 'permission_gateway.dart';
 
 /// The first screen of the app.
@@ -11,11 +14,17 @@ import 'permission_gateway.dart';
 /// It explains the idea in one sentence, says that the audio is never
 /// recorded, and asks for the camera and the microphone. When both
 /// permissions are already granted the screen is skipped.
+///
+/// Under the permission button there is a demo that needs no permission: it
+/// shows the effect on a sample picture with simulated readings, and leaves
+/// for the permission flow when the person chooses to use the camera.
 class OnboardingScreen extends StatefulWidget {
   const OnboardingScreen({
     super.key,
     required this.permissions,
     required this.onContinue,
+    this.demoStills,
+    this.demoSceneBuilder,
   });
 
   /// How the permissions are asked for.
@@ -26,6 +35,12 @@ class OnboardingScreen extends StatefulWidget {
   /// It says whether the microphone was granted: without it the noise stays
   /// at zero.
   final void Function(bool microphoneGranted) onContinue;
+
+  /// Draws the demo; the shaders of the app by default. For tests.
+  final StyleStills? demoStills;
+
+  /// Makes the sample picture of the demo; drawn by code by default.
+  final Future<ui.Image> Function()? demoSceneBuilder;
 
   @override
   State<OnboardingScreen> createState() => _OnboardingScreenState();
@@ -43,8 +58,14 @@ class _OnboardingScreenState extends State<OnboardingScreen>
   bool _leftForeground = false;
   bool _foreground = true;
   bool _continued = false;
+  bool _demoOpen = false;
+  bool _autoContinue = true;
+  int _checkId = 0;
+  Future<void>? _permissionCheck;
   Timer? _recoveryTimer;
   Timer? _requestTimeoutTimer;
+
+  bool get _canContinue => _cameraGranted && (_microphoneGranted || _requested);
 
   @override
   void initState() {
@@ -93,38 +114,37 @@ class _OnboardingScreenState extends State<OnboardingScreen>
     }
   }
 
-  Future<void> _check() async {
+  Future<void> _check() => _permissionCheck = _readPermissions(++_checkId);
+
+  Future<void> _readPermissions(int checkId) async {
     bool camera;
     bool microphone;
     try {
       camera = await widget.permissions.isGranted(AppPermission.camera);
-      if (!mounted) return;
+      if (!mounted || checkId != _checkId) return;
       microphone = await widget.permissions.isGranted(AppPermission.microphone);
     } catch (_) {
       camera = false;
       microphone = false;
     }
-    if (!mounted) return;
-    if (camera && microphone) {
-      // The screen is not needed at all.
-      setState(() {
-        _checking = false;
-        _busy = false;
-        _requestId++;
-      });
-      _continue(true);
-      return;
-    }
+    if (!mounted || checkId != _checkId) return;
+    final bothGranted = camera && microphone;
     setState(() {
       _cameraGranted = camera;
       _microphoneGranted = microphone;
       if (camera) _cameraPermanentlyDenied = false;
       _checking = false;
+      if (bothGranted) {
+        _busy = false;
+        _requestId++;
+      }
     });
+    if (bothGranted && _autoContinue) _continue(true);
   }
 
   Future<void> _request() async {
     if (_busy || _checking || !_foreground) return;
+    _autoContinue = true;
     setState(() => _busy = true);
     final requestId = ++_requestId;
     try {
@@ -154,9 +174,53 @@ class _OnboardingScreenState extends State<OnboardingScreen>
   }
 
   Future<void> _openSettings() async {
+    _autoContinue = true;
     await widget.permissions.openSettings();
     if (!mounted) return;
     await _check();
+  }
+
+  /// Opens the demo. It asks for nothing: it only shows the effect.
+  ///
+  /// When the person leaves it with "Use the camera" the permissions are
+  /// asked for, exactly as the main button does. A camera that was refused for
+  /// good keeps its settings button instead.
+  Future<void> _openDemo() async {
+    if (_busy || _checking || _demoOpen) return;
+    _demoOpen = true;
+    // Permission checks can update onboarding while the demo is open. The
+    // person chooses when to start the camera, including after going Back.
+    _autoContinue = false;
+    try {
+      final useCamera = await Navigator.of(context).push<bool>(
+        MaterialPageRoute<bool>(
+          builder: (_) => DemoScreen(
+            styleStills: widget.demoStills,
+            sceneBuilder: widget.demoSceneBuilder,
+          ),
+        ),
+      );
+      if (!mounted || useCamera != true) return;
+
+      // A resume can start another check just as the demo is dismissed.
+      Future<void>? check;
+      do {
+        check = _permissionCheck;
+        await check;
+      } while (mounted && check != _permissionCheck);
+      if (!mounted || _cameraPermanentlyDenied) return;
+      _continueWithPermissions();
+    } finally {
+      _demoOpen = false;
+    }
+  }
+
+  void _continueWithPermissions() {
+    if (_canContinue) {
+      _continue(_microphoneGranted);
+    } else {
+      unawaited(_request());
+    }
   }
 
   void _continue(bool microphoneGranted) {
@@ -225,9 +289,12 @@ class _OnboardingScreenState extends State<OnboardingScreen>
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             const Spacer(),
-                            Text(
-                              l10n.onboardingHeadline,
-                              style: theme.textTheme.headlineMedium,
+                            Semantics(
+                              header: true,
+                              child: Text(
+                                l10n.onboardingHeadline,
+                                style: theme.textTheme.headlineMedium,
+                              ),
                             ),
                             const SizedBox(height: AppTheme.spaceMd),
                             Text(
@@ -271,10 +338,13 @@ class _OnboardingScreenState extends State<OnboardingScreen>
                             ),
                             const Spacer(),
                             if (_cameraPermanentlyDenied) ...[
-                              Text(
-                                l10n.onboardingPermanentlyDenied,
-                                style: theme.textTheme.bodyMedium?.copyWith(
-                                  color: AppTheme.danger,
+                              Semantics(
+                                liveRegion: true,
+                                child: Text(
+                                  l10n.onboardingPermanentlyDenied,
+                                  style: theme.textTheme.bodyMedium?.copyWith(
+                                    color: AppTheme.danger,
+                                  ),
                                 ),
                               ),
                               const SizedBox(height: AppTheme.spaceSm),
@@ -283,12 +353,15 @@ class _OnboardingScreenState extends State<OnboardingScreen>
                                 icon: Icons.settings_outlined,
                                 onPressed: _openSettings,
                               ),
-                            ] else if (!_cameraGranted || !_requested) ...[
+                            ] else if (!_canContinue) ...[
                               if (_requested && !_cameraGranted) ...[
-                                Text(
-                                  l10n.onboardingCameraDenied,
-                                  style: theme.textTheme.bodyMedium?.copyWith(
-                                    color: AppTheme.danger,
+                                Semantics(
+                                  liveRegion: true,
+                                  child: Text(
+                                    l10n.onboardingCameraDenied,
+                                    style: theme.textTheme.bodyMedium?.copyWith(
+                                      color: AppTheme.danger,
+                                    ),
                                   ),
                                 ),
                                 const SizedBox(height: AppTheme.spaceSm),
@@ -312,17 +385,19 @@ class _OnboardingScreenState extends State<OnboardingScreen>
                               ],
                               _PrimaryButton(
                                 label: _microphoneGranted
-                                    ? l10n.onboardingGrant
+                                    ? l10n.onboardingContinue
                                     : l10n.onboardingSkip,
-                                icon: _microphoneGranted
-                                    ? Icons.mic_none_outlined
-                                    : Icons.arrow_forward,
+                                icon: Icons.arrow_forward,
                                 busy: _busy,
-                                onPressed: _microphoneGranted
-                                    ? _request
-                                    : () => _continue(false),
+                                onPressed: _continueWithPermissions,
                               ),
                             ],
+                            const SizedBox(height: AppTheme.spaceSm),
+                            _DemoButton(
+                              label: l10n.onboardingDemo,
+                              hint: l10n.onboardingDemoHint,
+                              onPressed: _busy ? null : _openDemo,
+                            ),
                             const SizedBox(height: AppTheme.spaceSm),
                           ],
                         ),
@@ -334,6 +409,49 @@ class _OnboardingScreenState extends State<OnboardingScreen>
       ),
     );
   }
+}
+
+/// The secondary button under the permission button: it opens the demo.
+class _DemoButton extends StatelessWidget {
+  const _DemoButton({
+    required this.label,
+    required this.hint,
+    required this.onPressed,
+  });
+
+  final String label;
+  final String hint;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(top: AppTheme.spaceSm),
+    child: SizedBox(
+      width: double.infinity,
+      child: MergeSemantics(
+        child: Semantics(
+          hint: hint,
+          child: OutlinedButton.icon(
+            key: const ValueKey('onboarding-demo'),
+            style: OutlinedButton.styleFrom(
+              minimumSize: const Size(
+                AppTheme.touchTarget,
+                AppTheme.touchTarget,
+              ),
+              tapTargetSize: MaterialTapTargetSize.padded,
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppTheme.spaceMd,
+                vertical: AppTheme.spaceSm,
+              ),
+            ),
+            onPressed: onPressed,
+            icon: const Icon(Icons.play_circle_outline),
+            label: Text(label, textAlign: TextAlign.center),
+          ),
+        ),
+      ),
+    ),
+  );
 }
 
 class _PrimaryButton extends StatelessWidget {

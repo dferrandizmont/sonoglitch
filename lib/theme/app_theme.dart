@@ -57,7 +57,10 @@ class AppTheme {
   static const Color textSecondary = Color(0xFFA5A5B2);
 
   /// Quiet labels and disabled controls.
-  static const Color textTertiary = Color(0xFF82828F);
+  ///
+  /// It keeps 4.5:1 on every surface and on the tint of a selected row over
+  /// a surface, so a quiet label that is still read stays legible.
+  static const Color textTertiary = Color(0xFF9A9AA7);
 
   /// Translucent dark violet used behind the overlay controls.
   static const Color scrim = Color(0xB30C0A12);
@@ -67,6 +70,11 @@ class AppTheme {
   /// It is darker than [scrim] so the words of a label keep their contrast
   /// over a bright scene.
   static const Color scrimStrong = Color(0xD90C0A12);
+
+  /// Lines of the framing grid: white at 22% over a faint dark line, so they
+  /// show on a bright scene and stay quiet on a dark one.
+  static const Color gridLine = Color(0x38FFFFFF);
+  static const Color gridShadow = Color(0x33000000);
 
   /// Focus and press overlays, kept separate from signal colours.
   static const Color focusOverlay = Color(0x3DB69CFF);
@@ -236,6 +244,9 @@ class AppTheme {
 
   /// Height of the row that shows the name of the style of the viewfinder.
   static const double styleBarHeight = 48;
+
+  /// The most that the position of the style (`01/06`) grows with the text.
+  static const double positionMaxTextScale = 1.3;
 
   /// Height of the line that says what the camera is doing.
   ///

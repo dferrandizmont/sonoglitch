@@ -16,13 +16,13 @@ Sonoglitch is a camera app that distorts photos according to the sound level, th
 | Image analysis | Brightness, how colourful the scene is, and the difference between consecutive small camera frames, computed to drive the effect | Used in memory. Brightness and movement readings can appear in the local diagnostics log as plain numbers; never sent. |
 | Compass (magnetometer) and barometer | The direction the phone faces gives a small variation of the effect; the optional context line can also print the heading and the air pressure of a photo | Read in memory around the moment of the shot, never stored, logged or sent. The compass is approximate and magnetic; there is no location lookup. |
 | Clock and calendar | The time of day, the date and the moon phase give a small variation of the effect; the optional context line (off by default) can print them on the exported picture | Computed in memory from the system clock. Only what you choose to export is written into the picture you save or share. |
-| Photo gallery | Saves the photo you choose to save | Written to your gallery only when you tap Save. |
+| Photo gallery | Saves the photo you choose to save and, if you import a photo, opens the photo you pick in the system picker | Written to your gallery only when you tap Save. When you import, the system picker gives the app only the photo you pick; it is processed on your device, never sent anywhere, and the original is not changed. To read it, a temporary copy is created in the app's private cache; the app deletes it as soon as it has been read or, if it cannot, it stays like the other temporary files in the cache (see *Camera image*). The app does not use the location of the imported photo or copy its metadata (such as location or date) into the photo you save or share. |
 
 ## What the app does not do
 
 - It has no accounts, no ads, no analytics and no trackers.
 - Release builds do not declare the Android `INTERNET` permission, so the app has no network access. (Debug and profile builds made by developers include it, as Flutter requires for its tooling.)
-- On Android it asks for no storage permission: photos are saved through the system media store, and the app does not read other apps' files. On iOS the system asks for access to your photo library so the app can save into its own album.
+- On Android it asks for no storage permission: photos are saved through the system media store, and the app does not read other apps' files, except the photo you pick yourself to import. On iOS the system asks for access to your photo library so the app can save into its own album; importing does not use that access: the system picker gives the app only the photo you pick.
 - On Android, its data is excluded from device and cloud backups.
 - It does not share data with anyone. When you tap Share, the photo is handed to the app you choose through the system share sheet; from then on that app's own privacy policy applies.
 

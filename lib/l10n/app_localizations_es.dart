@@ -87,6 +87,9 @@ class AppLocalizationsEs extends AppLocalizations {
   String get onboardingOpenSettings => 'Abrir ajustes del sistema';
 
   @override
+  String get onboardingContinue => 'Continuar';
+
+  @override
   String get onboardingSkip => 'Continuar sin micrófono';
 
   @override
@@ -96,6 +99,51 @@ class AppLocalizationsEs extends AppLocalizations {
   String get viewfinderFlipTooltip => 'Cambiar de cámara';
 
   @override
+  String get viewfinderTorchTooltip => 'Linterna';
+
+  @override
+  String viewfinderZoomTooltip(String zoom, String target) {
+    return 'Zoom $zoom. Toca para ir a $target';
+  }
+
+  @override
+  String viewfinderTimerTooltip(String current, String target) {
+    return 'Temporizador: $current. Toca para cambiar a $target';
+  }
+
+  @override
+  String get viewfinderTimerOff => 'desactivado';
+
+  @override
+  String viewfinderTimerSeconds(int seconds) {
+    String _temp0 = intl.Intl.pluralLogic(
+      seconds,
+      locale: localeName,
+      other: '$seconds segundos',
+      one: '1 segundo',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get viewfinderTimerCancel => 'Cancelar el temporizador';
+
+  @override
+  String viewfinderTimerCountdown(int seconds) {
+    return 'Foto en $seconds segundos';
+  }
+
+  @override
+  String get viewfinderTimerCancelHint => 'Toca el disparador para cancelar';
+
+  @override
+  String get settingsGridTitle => 'Cuadrícula';
+
+  @override
+  String get settingsGridSubtitle =>
+      'Muestra líneas de tercios sobre el visor para ayudarte a encuadrar. Nunca se guardan en la foto.';
+
+  @override
   String get viewfinderSettingsTooltip => 'Ajustes';
 
   @override
@@ -103,6 +151,9 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get viewfinderCameraError => 'No se ha podido abrir la cámara.';
+
+  @override
+  String get viewfinderCaptureError => 'No se ha podido hacer la foto.';
 
   @override
   String get viewfinderLegendNoiseTooltip =>
@@ -477,4 +528,80 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String get resultReadingsHintHidden =>
       'Sin lecturas. El ID de la foto se queda.';
+
+  @override
+  String get viewfinderImportTooltip => 'Importar una foto de la galería';
+
+  @override
+  String get importTitle => 'Importar foto';
+
+  @override
+  String get importPreviewLabel =>
+      'Vista previa de la foto importada con el efecto';
+
+  @override
+  String get importPreviewFailed =>
+      'No se pudo mostrar la vista previa del efecto.';
+
+  @override
+  String get importPreviewRetry => 'Reintentar';
+
+  @override
+  String get importHint =>
+      'La luz parte del brillo de la foto. El ruido y el movimiento parten de cero.';
+
+  @override
+  String importLevelValue(int percent) {
+    return '$percent %';
+  }
+
+  @override
+  String get importApply => 'Aplicar';
+
+  @override
+  String get importAdjust => 'Ajustar';
+
+  @override
+  String get importFailed => 'No se pudo abrir esa foto.';
+
+  @override
+  String get onboardingDemo => 'Probar una demo';
+
+  @override
+  String get onboardingDemoHint =>
+      'Muestra el efecto en una foto de ejemplo. No hace falta ningún permiso.';
+
+  @override
+  String get demoTitle => 'Demo';
+
+  @override
+  String get demoSimulatedLabel => 'Demo: sonido, luz y movimiento simulados';
+
+  @override
+  String get demoPreviewLabel => 'Foto de ejemplo con el efecto';
+
+  @override
+  String get demoPresetsLabel => 'Un control cada vez';
+
+  @override
+  String get demoTogether => 'Juntos';
+
+  @override
+  String get demoTogetherBody =>
+      'Los tres controles cambian solos, como un lugar que no deja de cambiar.';
+
+  @override
+  String get demoUseCamera => 'Usar la cámara';
+
+  @override
+  String get demoFailed => 'No se pudo dibujar la demo.';
+
+  @override
+  String get viewfinderPreviewLabel => 'Vista previa de la cámara';
+
+  @override
+  String get resultPhotoLabel => 'Foto con el efecto';
+
+  @override
+  String get resultOriginalPhotoLabel => 'Foto original, sin el efecto';
 }

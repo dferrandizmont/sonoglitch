@@ -100,6 +100,10 @@ servidores.
 
 ## Novedades
 
+**1.1.0** (2026-12-03): linterna, zoom con pellizco y botón 1×/2×, temporizador de 3 o 10 s y una cuadrícula de
+tercios opcional en la cámara; importa una foto de tu galería y dale cualquier estilo; una demo que enseña el efecto
+sin pedir permisos; y un repaso completo de accesibilidad para TalkBack y VoiceOver.
+
 **1.0.1** (2026-12-03): el botón de permisos de cámara y micrófono ya no se queda cargando en el primer
 arranque, y las respuestas de soporte salen ya sin ningún seguimiento (política de privacidad del 2026-12-03).
 

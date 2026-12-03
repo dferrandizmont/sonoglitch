@@ -56,6 +56,7 @@ class RecordingStills implements StyleStills {
   /// The picture every call returns a copy of.
   final ui.Image picture;
   final calls = <StillCall>[];
+  final inputs = <ui.Image>[];
   final produced = <ui.Image>[];
   final gates = <String, Completer<void>>{};
   final failing = <String>{};
@@ -72,6 +73,7 @@ class RecordingStills implements StyleStills {
     required int maxSide,
   }) async {
     calls.add(StillCall(style.id, ambient, time, maxSide));
+    inputs.add(source);
     active++;
     if (active > maxActive) maxActive = active;
     try {

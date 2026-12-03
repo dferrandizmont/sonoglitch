@@ -59,6 +59,7 @@ class ExportPlan {
     required ExportQuality quality,
     required ExportFormat format,
     required int textureLimit,
+    int? maxDecodePixels,
   }) {
     if (sourceWidth <= 0 || sourceHeight <= 0 || textureLimit <= 0) {
       throw ArgumentError(
@@ -75,11 +76,21 @@ class ExportPlan {
       1.0,
       side / math.max(crop.width, crop.height),
       math.sqrt(maxPixels / (crop.width * crop.height)),
+      if (maxDecodePixels != null)
+        math.sqrt(maxDecodePixels / (sourceWidth * sourceHeight)),
       // A single-pass sampler also needs the whole decoded source to fit.
       textureLimit / math.max(sourceWidth, sourceHeight),
     ].reduce(math.min);
     var decodeWidth = math.max(1, (sourceWidth * scale).floor());
     var decodeHeight = math.max(1, (sourceHeight * scale).floor());
+    if (maxDecodePixels != null) {
+      // The one-pixel minimum also has to fit for very thin images.
+      if (decodeWidth >= decodeHeight) {
+        decodeWidth = math.min(decodeWidth, maxDecodePixels ~/ decodeHeight);
+      } else {
+        decodeHeight = math.min(decodeHeight, maxDecodePixels ~/ decodeWidth);
+      }
+    }
     var decodedCrop = cropRect(decodeWidth, decodeHeight, format);
     // Rounding the decoder dimensions changes the integer crop's aspect and
     // can put it just over the cap. Reduce the decode plan, never resize again.

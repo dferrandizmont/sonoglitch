@@ -19,15 +19,27 @@ class StyleSwipeGesture {
 
   Offset _start = Offset.zero;
   Offset _distance = Offset.zero;
+  bool _multiTouch = false;
 
   /// Starts watching a swipe at [globalPosition].
   void start(Offset globalPosition) {
     _start = globalPosition;
     _distance = Offset.zero;
+    _multiTouch = false;
   }
 
+  /// Gives up the swipe: a second finger landed, so this is a pinch.
+  ///
+  /// It holds until the next [start], even if the fingers travel sideways
+  /// together or the first one had already moved far enough to count.
+  void markMultiTouch() => _multiTouch = true;
+
   /// Follows the finger to [globalPosition].
-  void update(Offset globalPosition) {
+  ///
+  /// A second finger turns the gesture into a pinch for good: the swipe is
+  /// ignored even if the fingers end up travelling sideways together.
+  void update(Offset globalPosition, {int pointerCount = 1}) {
+    if (pointerCount > 1) _multiTouch = true;
     _distance = globalPosition - _start;
   }
 
@@ -37,13 +49,50 @@ class StyleSwipeGesture {
   /// swipe has to be ignored. [width] is the width of the screen, where the
   /// dead zones of the edges live.
   int? end(double width) {
-    if (_start.dx < AppTheme.swipeEdgeDeadZone ||
+    if (_multiTouch ||
+        _start.dx < AppTheme.swipeEdgeDeadZone ||
         _start.dx > width - AppTheme.swipeEdgeDeadZone ||
         _distance.dx.abs() < threshold ||
         _distance.dx.abs() < _distance.dy.abs() * horizontalDominanceRatio) {
       return null;
     }
     return _distance.dx < 0 ? 1 : -1;
+  }
+}
+
+/// The two finger pinch that zooms the preview.
+///
+/// The preview reports one scale for the whole gesture, measured from the
+/// moment the current set of fingers went down. The gesture remembers the zoom
+/// it started from and starts again whenever a finger is added or lifted, so
+/// the picture never jumps.
+class PinchZoomGesture {
+  int _pointers = 0;
+  double _baseZoom = 1;
+
+  /// Forgets any previous pinch.
+  void start() {
+    _pointers = 0;
+    _baseZoom = 1;
+  }
+
+  /// The zoom that a pinch asks for, or null while fewer than two fingers
+  /// are down.
+  ///
+  /// [scale] is the one reported by the gesture and [currentZoom] the zoom the
+  /// camera has right now. The caller keeps the result inside the range of the
+  /// camera.
+  double? update({
+    required int pointerCount,
+    required double scale,
+    required double currentZoom,
+  }) {
+    if (pointerCount != _pointers) {
+      _pointers = pointerCount;
+      _baseZoom = currentZoom;
+    }
+    if (pointerCount < 2) return null;
+    return _baseZoom * scale;
   }
 }
 

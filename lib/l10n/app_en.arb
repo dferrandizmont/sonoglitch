@@ -94,6 +94,10 @@
   "@onboardingOpenSettings": {
     "description": "Button that opens the system settings page of the app."
   },
+  "onboardingContinue": "Continue",
+  "@onboardingContinue": {
+    "description": "Button that continues when both permissions are granted."
+  },
   "onboardingSkip": "Continue without microphone",
   "@onboardingSkip": {
     "description": "Button that continues when the microphone was refused."
@@ -106,6 +110,78 @@
   "@viewfinderFlipTooltip": {
     "description": "Tooltip of the flip camera button."
   },
+  "viewfinderTorchTooltip": "Torch",
+  "@viewfinderTorchTooltip": {
+    "description": "Tooltip and semantic label of the torch button. Its on or off state is announced separately."
+  },
+  "viewfinderZoomTooltip": "Zoom {zoom}. Tap to go to {target}",
+  "@viewfinderZoomTooltip": {
+    "description": "Tooltip and semantic label of the zoom button, the alternative to pinching. Both zooms are numbers with their multiplication sign; the target is where a tap takes the zoom.",
+    "placeholders": {
+      "zoom": {
+        "type": "String",
+        "example": "1.0×"
+      },
+      "target": {
+        "type": "String",
+        "example": "2.0×"
+      }
+    }
+  },
+  "viewfinderTimerTooltip": "Self-timer: {current}. Tap to change to {target}",
+  "@viewfinderTimerTooltip": {
+    "description": "Tooltip and semantic label of the self-timer button. It says the current setting and the one a tap selects, each written by the next three messages.",
+    "placeholders": {
+      "current": {
+        "type": "String",
+        "example": "off"
+      },
+      "target": {
+        "type": "String",
+        "example": "3 seconds"
+      }
+    }
+  },
+  "viewfinderTimerOff": "off",
+  "@viewfinderTimerOff": {
+    "description": "The self-timer setting that takes the photo at once, written in the middle of a sentence."
+  },
+  "viewfinderTimerSeconds": "{seconds, plural, =1{1 second} other{{seconds} seconds}}",
+  "@viewfinderTimerSeconds": {
+    "description": "A self-timer setting, written in the middle of a sentence.",
+    "placeholders": {
+      "seconds": {
+        "type": "int",
+        "example": "3"
+      }
+    }
+  },
+  "viewfinderTimerCancel": "Cancel the self-timer",
+  "@viewfinderTimerCancel": {
+    "description": "Tooltip and semantic label of the shutter button while the self-timer counts down."
+  },
+  "viewfinderTimerCountdown": "Photo in {seconds} seconds",
+  "@viewfinderTimerCountdown": {
+    "description": "Announced once, when the self-timer starts. It does not change on every second.",
+    "placeholders": {
+      "seconds": {
+        "type": "int",
+        "example": "10"
+      }
+    }
+  },
+  "viewfinderTimerCancelHint": "Tap the shutter to cancel",
+  "@viewfinderTimerCancelHint": {
+    "description": "Small line under the digits of the self-timer countdown."
+  },
+  "settingsGridTitle": "Grid",
+  "@settingsGridTitle": {
+    "description": "Title of the switch that shows a rule-of-thirds grid over the viewfinder."
+  },
+  "settingsGridSubtitle": "Shows thirds lines over the viewfinder to help you frame. They are never saved in the photo.",
+  "@settingsGridSubtitle": {
+    "description": "Subtitle of the grid switch."
+  },
   "viewfinderSettingsTooltip": "Settings",
   "@viewfinderSettingsTooltip": {
     "description": "Tooltip of the settings button."
@@ -117,6 +193,10 @@
   "viewfinderCameraError": "The camera could not be started.",
   "@viewfinderCameraError": {
     "description": "Message shown when the camera fails to start."
+  },
+  "viewfinderCaptureError": "The photo could not be taken.",
+  "@viewfinderCaptureError": {
+    "description": "Message shown when a shutter attempt fails."
   },
   "viewfinderLegendNoiseTooltip": "Noise: how loud the place is",
   "@viewfinderLegendNoiseTooltip": {
@@ -569,5 +649,102 @@
   "resultReadingsHintHidden": "No readings. The photo ID stays.",
   "@resultReadingsHintHidden": {
     "description": "Hint that explains the hidden readings mode."
+  },
+  "viewfinderImportTooltip": "Import a photo from the gallery",
+  "@viewfinderImportTooltip": {
+    "description": "Tooltip and semantics label of the button that opens the photo picker."
+  },
+  "importTitle": "Import photo",
+  "@importTitle": {
+    "description": "Title of the screen where an imported photo gets the effect."
+  },
+  "importPreviewLabel": "Preview of the imported photo with the effect",
+  "@importPreviewLabel": {
+    "description": "Semantics label of the preview of the imported photo."
+  },
+  "importPreviewFailed": "The effect preview could not be drawn.",
+  "@importPreviewFailed": {
+    "description": "Message shown when the selected effect preview fails to render."
+  },
+  "importPreviewRetry": "Try again",
+  "@importPreviewRetry": {
+    "description": "Button to retry rendering the selected effect preview."
+  },
+  "importHint": "Light starts at the brightness of the photo. Noise and movement start at zero.",
+  "@importHint": {
+    "description": "Line under the preview that says where the three controls start."
+  },
+  "importLevelValue": "{percent}%",
+  "@importLevelValue": {
+    "description": "Spoken and shown value of a control of the import screen.",
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "importApply": "Apply",
+  "@importApply": {
+    "description": "Button that fixes the three controls and the style and makes the photo."
+  },
+  "importAdjust": "Adjust",
+  "@importAdjust": {
+    "description": "Button of the result of an imported photo that goes back to its controls."
+  },
+  "importFailed": "That photo could not be opened.",
+  "@importFailed": {
+    "description": "Message shown when the chosen photo cannot be read or decoded."
+  },
+  "onboardingDemo": "Try a demo",
+  "@onboardingDemo": {
+    "description": "Secondary button of the onboarding that opens the demo, for people who have not granted the camera and microphone."
+  },
+  "onboardingDemoHint": "Shows the effect on a sample picture. No permissions needed.",
+  "@onboardingDemoHint": {
+    "description": "Spoken hint of the demo button of the onboarding."
+  },
+  "demoTitle": "Demo",
+  "@demoTitle": {
+    "description": "Title of the demo screen."
+  },
+  "demoSimulatedLabel": "Demo: simulated sound, light and movement",
+  "@demoSimulatedLabel": {
+    "description": "Says that the values shown in the demo are simulated and nothing is measured."
+  },
+  "demoPreviewLabel": "Sample picture with the effect",
+  "@demoPreviewLabel": {
+    "description": "Semantics label of the sample picture of the demo."
+  },
+  "demoPresetsLabel": "One control at a time",
+  "@demoPresetsLabel": {
+    "description": "Label of the choices that show one control of the demo at a time."
+  },
+  "demoTogether": "Together",
+  "@demoTogether": {
+    "description": "Choice of the demo that moves noise, light and movement together."
+  },
+  "demoTogetherBody": "The three controls drift on their own, like a place that keeps changing.",
+  "@demoTogetherBody": {
+    "description": "Caption of the demo choice that moves the three controls together."
+  },
+  "demoUseCamera": "Use the camera",
+  "@demoUseCamera": {
+    "description": "Button of the demo that leaves it and starts the permission flow for the camera."
+  },
+  "demoFailed": "The demo could not be drawn.",
+  "@demoFailed": {
+    "description": "Message shown when the sample picture of the demo cannot be drawn."
+  },
+  "viewfinderPreviewLabel": "Camera preview",
+  "@viewfinderPreviewLabel": {
+    "description": "Semantics label of the live picture of the viewfinder. Its actions change the style, as a swipe does."
+  },
+  "resultPhotoLabel": "Photo with the effect",
+  "@resultPhotoLabel": {
+    "description": "Semantics label of the processed photo of the result screen."
+  },
+  "resultOriginalPhotoLabel": "Original photo, without the effect",
+  "@resultOriginalPhotoLabel": {
+    "description": "Semantics label of the photo of the result screen while the original is shown."
   }
 }

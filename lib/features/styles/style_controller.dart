@@ -40,6 +40,10 @@ class StyleController extends ChangeNotifier {
   final List<StyleDefinition> _styles;
   StyleDefinition _style;
   EffectRenderer? _renderer;
+
+  /// The id of the style that [_renderer] draws, which can differ from the
+  /// selected one while a new renderer loads.
+  String? _rendererStyleId;
   bool _loading = false;
   int _loadGeneration = 0;
   bool _disposed = false;
@@ -64,13 +68,32 @@ class StyleController extends ChangeNotifier {
   /// [time] is the time of the animation, in seconds, so the still shows the
   /// same frame of the animation that the preview was showing.
   ///
+  /// [style] is the style that was selected at the shutter. When the user chose
+  /// another one since, the still is still drawn with [style]: its renderer is
+  /// loaded for this picture and released after it, so a change of style while
+  /// the camera is busy cannot change the effect of the photo.
+  ///
   /// The returned image belongs to the caller, who has to dispose it.
   Future<ui.Image> renderStill(
     ui.Image source, {
     required AmbientState ambient,
     required double time,
     int maxSide = 2048,
+    StyleDefinition? style,
   }) async {
+    if (style != null && _renderer != null && style.id != _rendererStyleId) {
+      final own = await _loader(style);
+      try {
+        return await own.renderToImage(
+          source,
+          ambient: ambient,
+          time: time,
+          maxSide: maxSide,
+        );
+      } finally {
+        own.dispose();
+      }
+    }
     final renderer = _renderer;
     if (renderer == null) {
       throw StateError('There is no style loaded');
@@ -137,6 +160,7 @@ class StyleController extends ChangeNotifier {
       }
       final previous = _renderer;
       _renderer = renderer;
+      _rendererStyleId = style.id;
       notifyListeners();
       if (previous != null) {
         // The frame that is on screen may still be drawn with the old

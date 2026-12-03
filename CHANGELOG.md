@@ -11,6 +11,16 @@ test builds, and 1.0.0 is the first regular version.
 
 ## Unreleased
 
+## 1.1.0 · 2026-12-03
+
+- Camera controls: a torch button on cameras that have one (it goes out when you leave the viewfinder, switch camera or take the photo), pinch to zoom with a zoom button that jumps between 1× and 2×, and the saved photo is framed like the zoomed viewfinder.
+- Self-timer: a new button next to the zoom cycles off, 3 s and 10 s; with a timer set, the shutter or the volume buttons start a countdown over the viewfinder (press again to cancel), and the photo is taken, and the effect fixed, when it reaches zero. The auto shot ignores the timer.
+- Settings: an optional rule-of-thirds grid over the viewfinder, off by default and never saved in the photo.
+- Import a photo: a new gallery button next to Settings opens the system photo picker, and the photo you choose gets any style with Noise, Light (which starts at the photo's own brightness) and Movement set by hand; it is saved or shared like a camera photo, never carries sound readings, and the original is never changed.
+- Privacy policy of 2026-12-03, updated: it describes importing a photo through the system picker; the photo stays on your device and its metadata is not copied.
+- Demo: a "Try a demo" button under the permission button on the first screen shows the effect on a sample picture with simulated sound, light and movement, with no permissions asked and nothing measured or saved; "Use the camera" there goes on to the normal permission request.
+- Accessibility: TalkBack and VoiceOver now walk the camera screen from top to bottom and end on the picture, whose actions change the style as a swipe does; the photo on the result screen has a name and a "compare with the original" action; the sliders of Import a photo move five percent per step and are read once; styles, titles and the back button are announced without repeats; keyboard focus outlines selected styles without dimming their text; quiet grey text is a little lighter for contrast, and the style bar fits narrow screens with the largest text.
+
 ## 1.0.1 · 2026-12-03
 
 - Fixed: the camera and microphone permission button could stay on a spinner on first launch.

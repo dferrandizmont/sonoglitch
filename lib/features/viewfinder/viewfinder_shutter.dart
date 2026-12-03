@@ -21,9 +21,18 @@ class ViewfinderShutterRow extends StatelessWidget {
     required this.onShutter,
     required this.onFlip,
     required this.shutterLabel,
+    this.counting = false,
+    this.cancelLabel = '',
   });
   final bool armed;
   final bool busy;
+
+  /// Whether the self-timer is counting down: the shutter cancels it and the
+  /// auto shot is locked.
+  final bool counting;
+
+  /// What the shutter says while the countdown runs.
+  final String cancelLabel;
   final Animation<double> pulse;
   final VoidCallback onAutoShot;
   final VoidCallback onShutter;
@@ -44,7 +53,7 @@ class ViewfinderShutterRow extends StatelessWidget {
               key: const ValueKey('vf-auto-shot'),
               icon: Icons.graphic_eq,
               label: l10n.viewfinderMomentTooltip,
-              onPressed: onAutoShot,
+              onPressed: counting ? null : onAutoShot,
               selected: armed,
             ),
           ),
@@ -110,7 +119,7 @@ class ViewfinderShutterRow extends StatelessWidget {
                     ),
                   ),
                 ViewfinderPressTarget(
-                  label: shutterLabel,
+                  label: counting ? cancelLabel : shutterLabel,
                   circularFocus: true,
                   enabled: !busy,
                   onPressed: busy ? null : onShutter,
@@ -131,7 +140,7 @@ class ViewfinderShutterRow extends StatelessWidget {
                           child: CustomPaint(
                             key: const ValueKey('vf-shutter-ring'),
                             painter: FringeRingPainter(
-                              color: busy || armed
+                              color: busy || armed || counting
                                   ? AppTheme.accent
                                   : AppTheme.textPrimary,
                             ),

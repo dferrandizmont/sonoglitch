@@ -35,8 +35,10 @@ class LevelLegend extends StatelessWidget {
         child: GestureDetector(
           excludeFromSemantics: true,
           onTap: onExplain,
+          // The label of the card already says it: the tooltip is for eyes only.
           child: Tooltip(
             message: l10n.viewfinderMetersTooltip,
+            excludeFromSemantics: true,
             child: Container(
               constraints: const BoxConstraints(
                 minHeight: AppTheme.touchTarget,
@@ -139,8 +141,10 @@ class _LevelEntry extends StatelessWidget {
   final Color color;
 
   @override
+  // The tooltip is for eyes: the help sheet and the label of the card say it.
   Widget build(BuildContext context) => Tooltip(
     message: tooltip,
+    excludeFromSemantics: true,
     child: Semantics(
       container: true,
       label: '$label ${(value.clamp(0.0, 1.0) * 100).round()}%',
@@ -233,7 +237,10 @@ class HowItWorksSheet extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(l10n.helpTitle, style: AppTheme.sheetTitle),
+              Semantics(
+                header: true,
+                child: Text(l10n.helpTitle, style: AppTheme.sheetTitle),
+              ),
               const SizedBox(height: AppTheme.spaceMd),
               _Explanation(
                 title: l10n.levelNoise,
@@ -297,7 +304,7 @@ class _Explanation extends StatelessWidget {
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
-      MicroLabel(title, color: color),
+      MicroLabel(title, color: color, header: true),
       const SizedBox(height: AppTheme.spaceXs),
       Text(body, style: _explanationBody),
     ],

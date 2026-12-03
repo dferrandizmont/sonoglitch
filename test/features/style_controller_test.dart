@@ -8,6 +8,7 @@ import 'package:sonoglitch/effects/effect_renderer.dart';
 import 'package:sonoglitch/effects/style_definition.dart';
 import 'package:sonoglitch/features/styles/style_controller.dart';
 
+import '../support/browsing_fakes.dart';
 import '../support/fakes.dart';
 
 /// Draws with [renderer] and fails when the renderer was released.
@@ -23,7 +24,73 @@ void paint(EffectRenderer renderer, ui.Image image) {
   recorder.endRecording().dispose();
 }
 
+/// A renderer that can draw a still, and remembers that it did.
+class _StillRenderer extends FakeBrowsingRenderer {
+  _StillRenderer(super.style);
+  int stills = 0;
+
+  @override
+  Future<ui.Image> renderToImage(
+    ui.Image source, {
+    required AmbientState ambient,
+    required double time,
+    int maxSide = 2048,
+  }) async {
+    stills++;
+    return source;
+  }
+}
+
 void main() {
+  testWidgets('a still is drawn with the style it was asked for', (
+    tester,
+  ) async {
+    final made = <_StillRenderer>[];
+    final controller = StyleController(
+      log: DebugLog(),
+      loader: (style) async {
+        final renderer = _StillRenderer(style);
+        made.add(renderer);
+        return renderer;
+      },
+    );
+    await controller.load();
+    final shutterStyle = controller.style;
+    await controller.selectRelative(1);
+    await tester.pump();
+    final selected = made.last;
+    expect(selected.style.id, isNot(shutterStyle.id));
+    final source = (await tester.runAsync(buildTestImage))!;
+    addTearDown(source.dispose);
+
+    // The selected style changed after the shutter: the still keeps the one
+    // of the shutter, with a renderer that lives only for this picture.
+    final still = await controller.renderStill(
+      source,
+      ambient: AmbientState.calm,
+      time: 0,
+      style: shutterStyle,
+    );
+    expect(still, same(source));
+    expect(made, hasLength(3));
+    expect(made.last.style.id, shutterStyle.id);
+    expect(made.last.stills, 1);
+    expect(made.last.disposed, isTrue, reason: 'it is not kept');
+    expect(selected.stills, 0);
+    expect(selected.disposed, isFalse);
+
+    // The same style as the one drawn now uses the renderer already loaded.
+    await controller.renderStill(
+      source,
+      ambient: AmbientState.calm,
+      time: 0,
+      style: controller.style,
+    );
+    expect(made, hasLength(3));
+    expect(selected.stills, 1);
+    controller.dispose();
+  });
+
   testWidgets('the renderer that is replaced is released', (tester) async {
     final controller = StyleController(log: DebugLog());
     await controller.load();

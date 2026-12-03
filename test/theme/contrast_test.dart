@@ -21,6 +21,50 @@ void main() {
     ('onAccent/accent', AppTheme.onAccent, AppTheme.accent),
     ('textTertiary/background', AppTheme.textTertiary, AppTheme.background),
     ('textTertiary/surface', AppTheme.textTertiary, AppTheme.surface),
+    ('textTertiary/surfaceHigh', AppTheme.textTertiary, AppTheme.surfaceHigh),
+    ('textSecondary/surfaceHigh', AppTheme.textSecondary, AppTheme.surfaceHigh),
+    (
+      'textTertiary/selected tint over background',
+      AppTheme.textTertiary,
+      Color.alphaBlend(AppTheme.accentTint, AppTheme.background),
+    ),
+    (
+      'textTertiary/selected tint over surface',
+      AppTheme.textTertiary,
+      Color.alphaBlend(AppTheme.accentTint, AppTheme.surface),
+    ),
+    (
+      'textSecondary/selected tint over background',
+      AppTheme.textSecondary,
+      Color.alphaBlend(AppTheme.accentTint, AppTheme.background),
+    ),
+    (
+      'textSecondary/selected tint over surface',
+      AppTheme.textSecondary,
+      Color.alphaBlend(AppTheme.accentTint, AppTheme.surface),
+    ),
+    (
+      'accent/selected tint over background',
+      AppTheme.accent,
+      Color.alphaBlend(AppTheme.accentTint, AppTheme.background),
+    ),
+    (
+      'accent/selected tint over surface',
+      AppTheme.accent,
+      Color.alphaBlend(AppTheme.accentTint, AppTheme.surface),
+    ),
+    (
+      'textPrimary/selected tint over background',
+      AppTheme.textPrimary,
+      Color.alphaBlend(AppTheme.accentTint, AppTheme.background),
+    ),
+    (
+      'textPrimary/selected tint over surface',
+      AppTheme.textPrimary,
+      Color.alphaBlend(AppTheme.accentTint, AppTheme.surface),
+    ),
+    ('danger/background', AppTheme.danger, AppTheme.background),
+    ('danger/surface', AppTheme.danger, AppTheme.surface),
   ]) {
     test('$name text contrast is at least 4.5:1', () {
       final ratio = contrast(foreground, background);
@@ -30,6 +74,24 @@ void main() {
         reason:
             '$name is ${ratio.toStringAsFixed(3)}:1; keep the specified '
             'colours and report a failure to the design owner.',
+      );
+    });
+  }
+
+  // Keyboard focus on the selected style is an outline, so text remains on
+  // the selected tint instead of being covered by a focus overlay.
+  final focusedSelectedRow = Color.alphaBlend(
+    AppTheme.accentTint,
+    AppTheme.surface,
+  );
+  for (final (name, foreground) in [
+    ('row number', AppTheme.textTertiary),
+    ('description', AppTheme.textSecondary),
+  ]) {
+    test('focused selected style $name contrast is at least 4.5:1', () {
+      expect(
+        contrast(foreground, focusedSelectedRow),
+        greaterThanOrEqualTo(4.5),
       );
     });
   }

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sonoglitch/ambient/ambient_controller.dart';
@@ -13,6 +15,7 @@ import 'package:sonoglitch/effects/animation_clock.dart';
 import 'package:sonoglitch/features/result/capture_result.dart';
 import 'package:sonoglitch/features/settings/app_settings.dart';
 import 'package:sonoglitch/features/settings/preferences_store.dart';
+import 'package:sonoglitch/features/settings/self_timer.dart';
 import 'package:sonoglitch/features/viewfinder/viewfinder_controller.dart';
 
 import '../support/fakes.dart';
@@ -144,7 +147,91 @@ void main() {
     releaseAll();
   });
 
-  testWidgets('a capture without a picture reports the camera error', (
+  Future<void> armShot(WidgetTester tester) async {
+    final still = (await tester.runAsync(buildTestImage))!;
+    final rendered = (await tester.runAsync(buildTestImage))!;
+    addTearDown(rendered.dispose);
+    styles.still = rendered;
+    camera.still = still;
+  }
+
+  testWidgets('a countdown whose ticks were skipped fires once, when due', (
+    tester,
+  ) async {
+    await build(tester);
+    await armShot(tester);
+    await settings.setSelfTimer(SelfTimer.threeSeconds);
+
+    controller.pressShutter();
+    expect(controller.countdownRemaining, 3);
+    controller.advanceCountdown(1);
+    expect(controller.countdownRemaining, 2);
+    // The isolate was busy: the ticks of 2 and 3 seconds were never
+    // delivered, and the next one that arrives is already late.
+    controller.advanceCountdown(5);
+    await tester.pump();
+
+    expect(controller.counting, isFalse);
+    expect(camera.captures, 1);
+    // A callback that arrives after the shot changes nothing.
+    controller.advanceCountdown(6);
+    await tester.pump();
+    expect(camera.captures, 1);
+    expect(host.results, hasLength(1));
+    releaseAll();
+  });
+
+  testWidgets('a late first tick shows the seconds that are really left', (
+    tester,
+  ) async {
+    await build(tester);
+    await settings.setSelfTimer(SelfTimer.tenSeconds);
+    controller.pressShutter();
+    controller.advanceCountdown(4);
+    expect(controller.countdownRemaining, 6);
+    controller.advanceCountdown(4);
+    expect(controller.countdownRemaining, 6);
+    controller.cancelCountdown();
+    expect(camera.captures, 0);
+    releaseAll();
+  });
+
+  testWidgets('the shutter does not start a countdown while a photo is being '
+      'taken', (tester) async {
+    await build(tester);
+    await armShot(tester);
+    final gate = Completer<void>();
+    camera.captureGate = gate;
+    final shot = controller.capturePhoto();
+    await tester.pump();
+    expect(controller.capturing, isTrue);
+
+    await settings.setSelfTimer(SelfTimer.threeSeconds);
+    controller.pressShutter();
+    expect(controller.counting, isFalse);
+    controller.pressShutter();
+    expect(camera.captures, 1);
+
+    gate.complete();
+    await shot;
+    await tester.pump(const Duration(seconds: 5));
+    expect(camera.captures, 1);
+    releaseAll();
+  });
+
+  testWidgets('the countdown ends when the route is no longer the current '
+      'one', (tester) async {
+    await build(tester);
+    await settings.setSelfTimer(SelfTimer.threeSeconds);
+    controller.pressShutter();
+    host.isCurrent = false;
+    controller.advanceCountdown(3);
+    expect(controller.counting, isFalse);
+    expect(camera.captures, 0);
+    releaseAll();
+  });
+
+  testWidgets('a capture without a picture leaves auto shot available', (
     tester,
   ) async {
     await build(tester);
@@ -154,7 +241,9 @@ void main() {
 
     expect(camera.captures, 1);
     expect(host.results, isEmpty);
-    expect(controller.cameraError, 'The camera could not be started.');
+    expect(controller.captureFailed, isTrue);
+    expect(controller.cameraError, isNull);
+    expect(controller.canFireMoment, isTrue);
     expect(controller.capturing, isFalse);
     releaseAll();
   });

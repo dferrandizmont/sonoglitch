@@ -198,6 +198,41 @@ void main() {
     },
   );
 
+  testWidgets(
+    'resuming after capture cancellation restores the volume shutter',
+    (tester) async {
+      final harness = await pumpViewfinder(tester, volumeKeys: keys);
+      await ready(tester, harness);
+      final gate = Completer<void>();
+      harness.fakeCamera.captureGate = gate;
+      keys.press();
+      await tester.pump();
+      expect(harness.fakeCamera.captures, 1);
+      expect(keys.enabled, isFalse);
+
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+      await tester.pump();
+      gate.completeError(
+        CameraException('capture-interrupted', 'Camera hidden'),
+      );
+      await tester.pump();
+      expect(keys.enabled, isFalse);
+
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pump();
+      expect(find.text('The camera could not be started.'), findsNothing);
+      expect(harness.result, isNull);
+      expect(keys.enabled, isTrue);
+      harness.fakeCamera.captureGate = Completer<void>();
+      keys.press();
+      await tester.pump();
+      expect(harness.fakeCamera.captures, 2);
+      await tester.pumpWidget(const SizedBox.shrink());
+      harness.fakeCamera.captureGate!.complete();
+      await tester.pump();
+    },
+  );
+
   testWidgets('no preview or unavailable camera never intercepts', (
     tester,
   ) async {

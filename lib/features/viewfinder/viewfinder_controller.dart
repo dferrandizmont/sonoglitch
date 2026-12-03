@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:ui' as ui;
 
+import 'package:camera/camera.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
@@ -48,8 +49,8 @@ abstract class ViewfinderHost {
   Future<void> pushResult(CaptureResult result);
 }
 
-/// The logic of the camera screen: capture, auto shot, volume keys, clock,
-/// ambient sensors and lifecycle.
+/// The logic of the camera screen: capture, self-timer, auto shot, volume
+/// keys, clock, ambient sensors and lifecycle.
 ///
 /// It holds no widgets, so every rule can be checked without building the
 /// screen. The screen listens to it through [ViewfinderHost].
@@ -102,12 +103,19 @@ class ViewfinderController {
   late final MomentDetector _detector;
   StreamSubscription<void>? _volumeSubscription;
   StreamSubscription<AmbientState>? _momentSubscription;
+  StreamSubscription<String>? _failureSubscription;
+  StreamSubscription<void>? _liveOpenedSubscription;
 
   final _previewActivity = ValueNotifier(false);
 
   bool _cameraErrorSet = false;
   String _cameraError = '';
+  bool _captureFailed = false;
   bool _capturing = false;
+
+  /// Whether the camera is being switched: the lens that the shutter and the
+  /// controls would talk to is going away.
+  bool _flipping = false;
   bool _ambientRunning = false;
   bool _appActive = true;
   bool _routeVisible = true;
@@ -117,17 +125,38 @@ class ViewfinderController {
   /// Whether the camera is waiting for the peak of the place.
   bool _momentArmed = false;
 
+  /// Ticks once a second while the self-timer counts down.
+  Timer? _countdownTimer;
+
+  /// The seconds the self-timer still has to count, null when it is idle.
+  int? _countdownRemaining;
+
+  /// The seconds the running countdown started from.
+  int _countdownTotal = 0;
+
   /// Whether the camera never takes a photo while nobody is looking at it.
   bool get viewfinderActive => _appActive && _routeVisible;
 
   /// Whether a photo is being taken.
   bool get capturing => _capturing;
 
+  /// Whether the self-timer is counting down to a photo.
+  bool get counting => _countdownRemaining != null;
+
+  /// The seconds left on the self-timer, null when it is not counting.
+  int? get countdownRemaining => _countdownRemaining;
+
+  /// The seconds the running countdown started from.
+  int get countdownTotal => _countdownTotal;
+
   /// Whether the camera is waiting for the peak of the place.
   bool get momentArmed => _momentArmed;
 
   /// The message of the last camera error, if any.
   String? get cameraError => _cameraErrorSet ? _cameraError : null;
+
+  /// Whether the last shutter attempt failed.
+  bool get captureFailed => _captureFailed;
 
   /// Whether the preview animation is being drawn.
   ValueListenable<bool> get previewActivity => _previewActivity;
@@ -138,8 +167,18 @@ class ViewfinderController {
   /// Whether a photo can be taken right now.
   ///
   /// A photo is only taken while the viewfinder is on top of the navigator,
-  /// the app is in the foreground and no other photo is being taken.
-  bool get canFireMoment => !_capturing && viewfinderActive;
+  /// the app is in the foreground and no other photo is being taken. The auto
+  /// shot also waits while the self-timer counts down: the countdown is the
+  /// photo the user asked for, and a peak must not take another one.
+  bool get canFireMoment =>
+      _cameraReady &&
+      !_cameraErrorSet &&
+      !camera.hasLiveFailure &&
+      !camera.isRecoveringCapture &&
+      !_capturing &&
+      !_flipping &&
+      !counting &&
+      viewfinderActive;
 
   /// Starts the listeners and the camera.
   void initialize() {
@@ -149,9 +188,7 @@ class ViewfinderController {
       if (!host.mounted) return;
       // Recheck the route too: a press may already be in flight when a
       // sheet opens, before the dependency change updates the route.
-      if (canUseVolumeKeys && host.routeIsCurrent) {
-        unawaited(capturePhoto());
-      }
+      if (canUseVolumeKeys && host.routeIsCurrent) pressShutter();
     });
     _detector = MomentDetector(
       canFire: () => canFireMoment,
@@ -161,6 +198,10 @@ class ViewfinderController {
       clock: ambient.clock,
     );
     _momentSubscription = ambient.states.listen(_onAmbientState);
+    _failureSubscription = camera.failures.listen(_onCameraFailure);
+    _liveOpenedSubscription = camera.liveOpened.listen(
+      (_) => _onCameraOpened(),
+    );
     styles.addListener(_syncSeedStyle);
     _syncSeedStyle();
     camera.motion = ambient.motion;
@@ -175,6 +216,23 @@ class ViewfinderController {
     unawaited(_start());
   }
 
+  /// The open camera failed on its own: nothing can be shot with it.
+  void _onCameraFailure(String message) {
+    if (!host.mounted) return;
+    log.error('camera', 'the camera failed while open: $message');
+    _cameraReady = false;
+    _showError(host.cameraErrorMessage);
+  }
+
+  void _onCameraOpened() {
+    if (!host.mounted || camera.hasLiveFailure) return;
+    _cameraReady = true;
+    final hadError = _cameraErrorSet;
+    _cameraErrorSet = false;
+    if (hadError) host.notify();
+    syncVolumeKeys();
+  }
+
   void _syncSeedStyle() => ambient.setStyle(styles.style.id);
 
   void _syncIntensity() => ambient.setIntensity(settings.intensity);
@@ -184,9 +242,7 @@ class ViewfinderController {
     await styles.load();
     try {
       await camera.initialize();
-      if (!host.mounted) return;
-      _cameraReady = true;
-      syncVolumeKeys();
+      _onCameraOpened();
     } catch (error, stackTrace) {
       log.error('camera', 'the camera did not start', error, stackTrace);
       if (!host.mounted) return;
@@ -204,9 +260,13 @@ class ViewfinderController {
     settings.removeListener(syncVolumeKeys);
     camera.frame.removeListener(syncVolumeKeys);
     _momentSubscription?.cancel();
+    unawaited(_failureSubscription?.cancel());
+    unawaited(_liveOpenedSubscription?.cancel());
     styles.removeListener(_syncSeedStyle);
     settings.removeListener(_syncIntensity);
     settings.removeListener(_syncMomentSettings);
+    _countdownTimer?.cancel();
+    _countdownTimer = null;
     _ambientRunning = false;
     clock.stop();
     _previewActivity.dispose();
@@ -220,6 +280,8 @@ class ViewfinderController {
     // mode stays armed so the next peak is caught too. Any other screen
     // means the user left the camera, so the mode stops.
     if (!visible && !_capturing) _disarmMoment(rebuild: false);
+    // The countdown belongs to the person who is looking at the camera.
+    if (!visible) cancelCountdown(rebuild: false);
     _routeVisible = visible;
     _syncAmbient();
     _syncClock();
@@ -243,7 +305,10 @@ class ViewfinderController {
     }
     // The camera never takes a photo on its own while the app is in the
     // background.
-    if (!_appActive) _disarmMoment();
+    if (!_appActive) {
+      _disarmMoment();
+      cancelCountdown(rebuild: false);
+    }
     _syncAmbient();
     _syncClock();
     _syncCamera();
@@ -268,6 +333,7 @@ class ViewfinderController {
       !_capturing &&
       _cameraReady &&
       !_cameraErrorSet &&
+      !camera.isRecoveringCapture &&
       camera.frame.value != null &&
       !camera.isPaused;
 
@@ -334,6 +400,8 @@ class ViewfinderController {
   /// While it is armed the camera takes the photo by itself at the peak of
   /// the place, so the user does not have to press the shutter.
   void toggleMoment() {
+    // The button is locked while the self-timer counts down.
+    if (counting) return;
     final armed = !_momentArmed;
     if (armed) {
       _detector.arm();
@@ -376,44 +444,155 @@ class ViewfinderController {
 
   /// Flips the camera.
   Future<void> flip() async {
+    if (_flipping) return;
+    // The lens the countdown was going to shoot with is going away.
+    cancelCountdown();
+    _flipping = true;
     _cameraReady = false;
     syncVolumeKeys();
     try {
       await camera.flip();
-      if (host.mounted) {
-        _cameraErrorSet = false;
-        host.notify();
-        _cameraReady = true;
-        syncVolumeKeys();
-      }
+      _onCameraOpened();
     } catch (error, stackTrace) {
       log.error('camera', 'the camera could not be flipped', error, stackTrace);
       if (!host.mounted) return;
       _showError(host.cameraErrorMessage);
+    } finally {
+      _flipping = false;
+    }
+  }
+
+  /// Lights or turns off the torch.
+  ///
+  /// The torch is locked while a photo is being taken. It also goes out by
+  /// itself whenever the camera is paused, flipped or closed.
+  void toggleTorch() {
+    if (_capturing || !viewfinderActive) return;
+    unawaited(camera.setTorch(!camera.controls.value.torchOn));
+  }
+
+  /// Zooms to [zoom], inside the range of the camera.
+  void setZoom(double zoom) => unawaited(camera.setZoom(zoom));
+
+  /// The alternative to the pinch: jumps between 1× and 2×.
+  void cycleZoom() => setZoom(camera.controls.value.nextQuickZoom);
+
+  /// What the manual shutter does: the on-screen button and the volume keys.
+  ///
+  /// With the self-timer off it takes the photo at once. With the timer on it
+  /// starts the countdown, and a second press during the countdown cancels it.
+  /// The auto shot does not come through here, so the timer never delays it.
+  void pressShutter() {
+    if (counting) {
+      cancelCountdown();
+      return;
+    }
+    final seconds = settings.selfTimer.seconds;
+    if (seconds <= 0) {
+      unawaited(capturePhoto());
+      return;
+    }
+    _startCountdown(seconds);
+  }
+
+  void _startCountdown(int seconds) {
+    if (_capturing ||
+        _flipping ||
+        camera.isRecoveringCapture ||
+        !viewfinderActive) {
+      return;
+    }
+    // Nothing about the photo is decided here: the animation time, the
+    // ambient snapshot, the zoom and the torch are all read when the countdown
+    // ends, in [capturePhoto], exactly as for a shutter without timer.
+    _countdownTotal = seconds;
+    _countdownRemaining = seconds;
+    _countdownTimer?.cancel();
+    _countdownTimer = Timer.periodic(const Duration(seconds: 1), _onCountdown);
+    unawaited(_tick());
+    host.notify();
+  }
+
+  void _onCountdown(Timer timer) => advanceCountdown(timer.tick);
+
+  /// Moves the countdown to [elapsed] whole seconds after it started.
+  ///
+  /// The seconds come from the ticks of the timer, which count the periods
+  /// that went by even when the isolate was too busy to deliver some of the
+  /// callbacks, so the photo is taken when it is due and exactly once.
+  @visibleForTesting
+  void advanceCountdown(int elapsed) {
+    if (!counting) return;
+    // The route changes before the controller hears about it, so it is asked
+    // again here, as the volume keys do: a screen that opened just before the
+    // end must not get a photo.
+    if (!host.mounted || !viewfinderActive || !host.routeIsCurrent) {
+      cancelCountdown(rebuild: false);
+      return;
+    }
+    final remaining = _countdownTotal - elapsed;
+    if (remaining > 0) {
+      if (remaining == _countdownRemaining) return;
+      _countdownRemaining = remaining;
+      unawaited(_tick());
+      host.notify();
+      return;
+    }
+    cancelCountdown(rebuild: false);
+    unawaited(capturePhoto());
+  }
+
+  /// Stops the countdown without taking a photo.
+  ///
+  /// A countdown that is not running is left alone, so the callers do not have
+  /// to check.
+  void cancelCountdown({bool rebuild = true}) {
+    _countdownTimer?.cancel();
+    _countdownTimer = null;
+    if (_countdownRemaining == null) return;
+    _countdownRemaining = null;
+    _countdownTotal = 0;
+    if (rebuild && host.mounted) host.notify();
+  }
+
+  /// The small tick of every second of the countdown.
+  Future<void> _tick() async {
+    try {
+      await HapticFeedback.selectionClick();
+    } catch (error) {
+      log.warning('capture', 'the haptic feedback did not work: $error');
     }
   }
 
   /// Takes a picture and opens it in the result screen.
   Future<void> capturePhoto() async {
-    if (_capturing || !viewfinderActive) return;
+    if (_capturing ||
+        _flipping ||
+        counting ||
+        camera.isRecoveringCapture ||
+        !viewfinderActive) {
+      return;
+    }
     _capturing = true;
-    _cameraErrorSet = false;
-    host.notify();
-    syncVolumeKeys();
-    capture.reset();
-    // The shot is confirmed with a short flash and a tap in the hand.
-    host.flashCapture();
-    unawaited(_haptic());
-    // The time of the animation is read at the shutter, so the still shows the
-    // same frame of the animation that the preview was showing.
-    final time = animationTime;
-    final contextSample = settings.contextLineEnabled
-        ? contextSensors.sample(dateTime: DateTime.now())
-        : Future<ExportContext?>.value();
-    final previewSnapshot = ambient.snapshot(
-      const Duration(milliseconds: 1500),
-    );
     try {
+      _captureFailed = false;
+      host.notify();
+      syncVolumeKeys();
+      capture.reset();
+      // The shot is confirmed with a short flash and a tap in the hand.
+      host.flashCapture();
+      unawaited(_haptic());
+      // The time of the animation is read at the shutter, so the still shows
+      // the same frame of the animation that the preview was showing.
+      final time = animationTime;
+      // The preview keeps its renderer while another style loads.
+      final style = styles.renderer?.style ?? styles.style;
+      final contextSample = settings.contextLineEnabled
+          ? contextSensors.sample(dateTime: DateTime.now())
+          : Future<ExportContext?>.value();
+      final previewSnapshot = ambient.snapshot(
+        const Duration(milliseconds: 1500),
+      );
       final still = await camera.captureStill(deferDecode: true);
       if (still == null) {
         throw StateError('The camera did not return a picture');
@@ -444,11 +623,12 @@ class ViewfinderController {
               ambient: snapshot,
               time: time,
               maxSide: maxSide,
+              style: style,
             ),
             ambient: snapshot,
             time: time,
             context: exportContext,
-            styleId: styles.style.id,
+            styleId: style.id,
           ),
         );
         return;
@@ -464,6 +644,7 @@ class ViewfinderController {
           maxSide: settings.exportQuality == ExportQuality.standard
               ? 2048
               : 4096,
+          style: style,
         );
       } finally {
         // The picture of the camera belongs to the capture, not to the
@@ -485,16 +666,19 @@ class ViewfinderController {
           rendered: rendered,
           ambient: snapshot,
           context: exportContext,
-          styleId: styles.style.id,
+          styleId: style.id,
         ),
       );
     } catch (error, stackTrace) {
+      if (error is CameraException &&
+          error.code == CameraService.captureInterruptedCode) {
+        return;
+      }
       log.error('capture', 'the capture failed', error, stackTrace);
-      if (!host.mounted) return;
-      _showError(host.cameraErrorMessage);
+      _captureFailed = true;
     } finally {
+      _capturing = false;
       if (host.mounted) {
-        _capturing = false;
         host.notify();
         syncVolumeKeys();
       }
@@ -514,6 +698,7 @@ class ViewfinderController {
   }
 
   void _showError(String message) {
+    cancelCountdown(rebuild: false);
     _cameraErrorSet = true;
     _cameraError = message;
     host.notify();

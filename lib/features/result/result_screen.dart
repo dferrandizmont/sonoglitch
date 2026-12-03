@@ -148,6 +148,7 @@ class _ResultScreenState extends State<ResultScreen>
         title: Text(l10n.resultTitle),
         leading: IconButton(
           icon: const Icon(Icons.arrow_back),
+          tooltip: MaterialLocalizations.of(context).backButtonTooltip,
           onPressed: _retake,
         ),
       ),
@@ -169,6 +170,8 @@ class _ResultScreenState extends State<ResultScreen>
                       showOriginal: _controller.showOriginal,
                       photo: _controller.composedPhoto,
                       compareLabel: _compareLabel(l10n),
+                      photoLabel: l10n.resultPhotoLabel,
+                      originalLabel: l10n.resultOriginalPhotoLabel,
                       onToggleOriginal: _controller.toggleOriginal,
                       onHoldingChanged: _controller.setHolding,
                     ),
@@ -216,13 +219,16 @@ class _ResultScreenState extends State<ResultScreen>
                             ),
                           ),
                   ),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppTheme.spaceMd,
-                      vertical: AppTheme.spaceSm,
+                  // The three values of an imported photo were set by hand, not
+                  // measured, so they are not shown as readings.
+                  if (!widget.result.imported)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppTheme.spaceMd,
+                        vertical: AppTheme.spaceSm,
+                      ),
+                      child: ResultMeasurements(ambient: widget.result.ambient),
                     ),
-                    child: ResultMeasurements(ambient: widget.result.ambient),
-                  ),
                   // Only a photo that still has its original can be drawn in
                   // another style.
                   if (_controller.canChangeStyle)
@@ -241,6 +247,8 @@ class _ResultScreenState extends State<ResultScreen>
                     onSelectFormat: _controller.selectFormat,
                     onSelectLayout: _controller.selectLayout,
                     onSelectReadingsMode: _controller.selectReadingsMode,
+                    layouts: _controller.layouts,
+                    showReadings: !_controller.imported,
                   ),
                 ],
               ),
@@ -250,6 +258,8 @@ class _ResultScreenState extends State<ResultScreen>
             busy: _controller.busy,
             ready: _controller.ready,
             onRetake: _retake,
+            retakeLabel: _controller.imported ? l10n.importAdjust : null,
+            retakeIcon: _controller.imported ? Icons.tune : Icons.replay,
             onShare: _controller.share,
             onSave: _controller.save,
           ),

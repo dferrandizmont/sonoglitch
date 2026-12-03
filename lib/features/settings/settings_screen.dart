@@ -303,6 +303,15 @@ class SettingsScreen extends StatelessWidget {
               ),
             ),
           ),
+          ListenableBuilder(
+            listenable: settings,
+            builder: (context, _) => SwitchListTile(
+              value: settings.gridEnabled,
+              onChanged: settings.setGridEnabled,
+              title: Text(l10n.settingsGridTitle),
+              subtitle: Text(l10n.settingsGridSubtitle),
+            ),
+          ),
           ListTile(
             onTap: () => _resetTips(context),
             leading: const Icon(Icons.lightbulb_outline),
@@ -415,7 +424,7 @@ class _SectionTitle extends StatelessWidget {
         AppTheme.spaceMd,
         AppTheme.spaceSm,
       ),
-      child: MicroLabel(title),
+      child: MicroLabel(title, header: true),
     );
   }
 }

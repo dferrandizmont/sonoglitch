@@ -1,6 +1,14 @@
+import 'dart:async';
+
 import 'package:camera/camera.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:sonoglitch/ambient/light_service.dart';
 import 'package:sonoglitch/camera/camera_device.dart';
+import 'package:sonoglitch/camera/camera_service.dart';
+import 'package:sonoglitch/debug/debug_log.dart';
+
+import '../support/fakes.dart';
 
 const _description = CameraDescription(
   name: 'test',
@@ -10,12 +18,20 @@ const _description = CameraDescription(
 
 // Models CameraX onListen: subscribing returns before setAnalyzer runs.
 class _DelayedAnalyzerController extends CameraController {
-  _DelayedAnalyzerController() : super(_description, ResolutionPreset.medium);
+  _DelayedAnalyzerController({this.openGate})
+    : super(_description, ResolutionPreset.medium);
 
+  final Completer<void>? openGate;
   void Function(CameraImage)? callback;
   bool analyzerActive = false;
   int stops = 0;
   int closings = 0;
+
+  @override
+  Future<void> initialize() async => await openGate?.future;
+
+  @override
+  Future<void> lockCaptureOrientation([DeviceOrientation? orientation]) async {}
 
   @override
   Future<void> startImageStream(onLatestImageAvailable onAvailable) async {
@@ -90,6 +106,67 @@ void main() {
     expect(controller.analyzerActive, isFalse);
     expect(controller.stops, 1);
     expect(controller.closings, 1);
+  });
+
+  testWidgets('a stream that never delivers its first frame can be closed', (
+    tester,
+  ) async {
+    final controller = _DelayedAnalyzerController();
+    final device = PluginCameraDevice(controller);
+    await device.startImageStream(
+      (_) => fail('Stopped stream delivered a frame'),
+    );
+    final stopping = expectLater(
+      device.stopImageStream(),
+      throwsA(
+        isA<CameraException>().having(
+          (error) => error.code,
+          'code',
+          PluginCameraDevice.analyzerUnavailableCode,
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(PluginCameraDevice.analyzerTimeout);
+    await stopping;
+    await device.dispose();
+    expect(controller.closings, 1);
+    expect(controller.analyzerActive, isFalse);
+  });
+
+  testWidgets('a resume queued during opening replaces an abandoned analyzer', (
+    tester,
+  ) async {
+    final openGate = Completer<void>();
+    final controller = _DelayedAnalyzerController(openGate: openGate);
+    final replacement = FakeCameraDevice();
+    var opens = 0;
+    final camera = CameraService(
+      light: LightService(),
+      log: DebugLog(),
+      lister: () async => [_description],
+      deviceFactory: (_, _) =>
+          opens++ == 0 ? PluginCameraDevice(controller) : replacement,
+    );
+    await camera.setPaused(true);
+    final initial = camera.initialize();
+    await tester.pump();
+    expect(opens, 1);
+    final resume = camera.setPaused(false);
+    openGate.complete();
+    await tester.pump();
+    await initial;
+    expect(controller.callback, isNotNull);
+    expect(controller.stops, 0);
+
+    await tester.pump(PluginCameraDevice.analyzerTimeout);
+    await resume;
+
+    expect(controller.stops, 1);
+    expect(controller.closings, 1);
+    expect(replacement.starts, 1);
+    expect(camera.isStreaming, isTrue);
+    await camera.dispose();
   });
 
   test(

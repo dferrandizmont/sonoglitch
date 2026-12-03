@@ -26,9 +26,12 @@ class StylesScreen extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: AppTheme.spaceMd),
             child: Center(
-              child: Text(
-                styles.styles.length.toString().padLeft(2, '0'),
-                style: AppTheme.readoutSmall,
+              // The count is a figure of the instrument: the list says it.
+              child: ExcludeSemantics(
+                child: Text(
+                  styles.styles.length.toString().padLeft(2, '0'),
+                  style: AppTheme.readoutSmall,
+                ),
               ),
             ),
           ),

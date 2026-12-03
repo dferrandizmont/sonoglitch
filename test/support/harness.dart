@@ -20,6 +20,7 @@ import 'package:sonoglitch/debug/debug_log.dart';
 import 'package:sonoglitch/debug/device_summary.dart';
 import 'package:sonoglitch/debug/diagnostic_exporter.dart';
 import 'package:sonoglitch/effects/animation_clock.dart';
+import 'package:sonoglitch/features/import/photo_picker.dart';
 import 'package:sonoglitch/features/result/capture_result.dart';
 import 'package:sonoglitch/features/settings/app_settings.dart';
 import 'package:sonoglitch/features/settings/preferences_store.dart';
@@ -88,6 +89,9 @@ class ViewfinderHarness {
 
   /// The result of the last capture that was pushed as a route.
   CaptureResult? result;
+
+  /// Every route that was pushed, with its arguments, oldest first.
+  final pushed = <RouteSettings>[];
 }
 
 /// Builds the viewfinder with the routes of the app.
@@ -115,6 +119,7 @@ Future<ViewfinderHarness> pumpViewfinder(
   Clock? ambientClock,
   MediaQueryData? mediaQuery,
   ContextSensors contextSensors = const ContextSensors(),
+  PhotoPicker? photoPicker,
 }) async {
   final log = DebugLog();
   final noise = NoiseService(decibelStream: const Stream<double>.empty());
@@ -174,6 +179,7 @@ Future<ViewfinderHarness> pumpViewfinder(
       supportedLocales: AppLocalizations.supportedLocales,
       onGenerateRoute: (routeSettings) {
         final arguments = routeSettings.arguments;
+        harness.pushed.add(routeSettings);
         if (arguments is CaptureResult) harness.result = arguments;
         return MaterialPageRoute<void>(
           settings: routeSettings,
@@ -197,6 +203,7 @@ Future<ViewfinderHarness> pumpViewfinder(
         animationClock: clock,
         volumeKeys: volumeKeys,
         contextSensors: contextSensors,
+        photoPicker: photoPicker,
       ),
     ),
   );

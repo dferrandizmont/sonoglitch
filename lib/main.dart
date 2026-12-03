@@ -18,6 +18,8 @@ import 'debug/device_summary.dart';
 import 'debug/diagnostic_exporter.dart';
 import 'export/export_service.dart';
 import 'export/temporary_files.dart';
+import 'features/import/import_screen.dart';
+import 'features/import/imported_photo.dart';
 import 'features/onboarding/onboarding_screen.dart';
 import 'features/onboarding/permission_gateway.dart';
 import 'features/result/capture_result.dart';
@@ -203,6 +205,13 @@ class SonoglitchApp extends StatelessWidget {
             log: log,
             capture: capture,
           ),
+        );
+      case Routes.importPhoto:
+        final photo = settings.arguments as ImportedPhoto;
+        return MaterialPageRoute<void>(
+          settings: settings,
+          builder: (context) =>
+              ImportScreen(photo: photo, settings: this.settings, log: log),
         );
       case Routes.styles:
         return MaterialPageRoute<void>(

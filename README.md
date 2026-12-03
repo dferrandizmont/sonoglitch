@@ -98,6 +98,10 @@ processing is local, with no accounts, no ads, no analytics and no servers.
 
 ## What's new
 
+**1.1.0** (2026-12-03): a torch, pinch and 1×/2× zoom, a 3 or 10 s self-timer and an optional thirds grid on the
+camera; import a photo from your gallery and give it any style; a demo that shows the effect with no permissions; and a
+full accessibility pass for TalkBack and VoiceOver.
+
 **1.0.1** (2026-12-03): the camera and microphone permission button no longer stays on a spinner on first
 launch, and support replies now go out without any tracking (privacy policy of 2026-12-03).
 

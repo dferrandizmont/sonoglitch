@@ -18,6 +18,8 @@ class ResultSelectors extends StatelessWidget {
     required this.onSelectFormat,
     required this.onSelectLayout,
     required this.onSelectReadingsMode,
+    this.layouts = ExportLayout.values,
+    this.showReadings = true,
   });
 
   final ExportFormat format;
@@ -28,6 +30,12 @@ class ResultSelectors extends StatelessWidget {
   final ValueChanged<ExportLayout> onSelectLayout;
   final ValueChanged<ExportReadingsMode> onSelectReadingsMode;
 
+  /// The layouts that are offered; a photo without readings has no strip.
+  final List<ExportLayout> layouts;
+
+  /// Whether the readings selector exists; a photo without readings has none.
+  final bool showReadings;
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
@@ -37,7 +45,7 @@ class ResultSelectors extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          MicroLabel(l10n.resultFormatLabel),
+          MicroLabel(l10n.resultFormatLabel, header: true),
           const SizedBox(height: AppTheme.spaceXs),
           Wrap(
             spacing: AppTheme.spaceSm - AppTheme.space2xs,
@@ -53,7 +61,7 @@ class ResultSelectors extends StatelessWidget {
             ],
           ),
           const SizedBox(height: AppTheme.spaceMd),
-          MicroLabel(l10n.resultLayoutLabel),
+          MicroLabel(l10n.resultLayoutLabel, header: true),
           const SizedBox(height: AppTheme.spaceXs),
           // The hint explains what the chosen layout does. It may take two
           // lines on a small screen, so it never pushes the chips out of the
@@ -72,7 +80,7 @@ class ResultSelectors extends StatelessWidget {
             spacing: AppTheme.spaceSm - AppTheme.space2xs,
             runSpacing: AppTheme.spaceSm - AppTheme.space2xs,
             children: [
-              for (final value in ExportLayout.values)
+              for (final value in layouts)
                 ResultSelectorChip(
                   key: ValueKey('res-layout-${value.name}'),
                   label: _layoutLabel(l10n, value),
@@ -86,7 +94,7 @@ class ResultSelectors extends StatelessWidget {
             duration: AppTheme.motionDuration(context, AppTheme.sheetDuration),
             curve: AppTheme.motionCurve,
             alignment: Alignment.topLeft,
-            child: layout == ExportLayout.full
+            child: layout == ExportLayout.full || !showReadings
                 ? const SizedBox(width: double.infinity, height: 0)
                 : _readingsSelector(l10n, theme),
           ),
@@ -102,7 +110,7 @@ class ResultSelectors extends StatelessWidget {
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
       const SizedBox(height: AppTheme.spaceMd),
-      MicroLabel(l10n.resultReadingsLabel),
+      MicroLabel(l10n.resultReadingsLabel, header: true),
       const SizedBox(height: AppTheme.spaceXs),
       Text(
         _readingsHint(l10n, readingsMode),

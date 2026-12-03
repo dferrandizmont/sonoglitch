@@ -12,6 +12,8 @@ class ResultToolbar extends StatelessWidget {
     required this.onRetake,
     required this.onShare,
     required this.onSave,
+    this.retakeLabel,
+    this.retakeIcon = Icons.replay,
   });
 
   /// Whether the platform is saving or sharing.
@@ -23,6 +25,12 @@ class ResultToolbar extends StatelessWidget {
   final VoidCallback onRetake;
   final VoidCallback onShare;
   final VoidCallback onSave;
+
+  /// What the first button says; "Retake" when null.
+  final String? retakeLabel;
+
+  /// The icon of the first button.
+  final IconData retakeIcon;
 
   @override
   Widget build(BuildContext context) {
@@ -51,8 +59,8 @@ class ResultToolbar extends StatelessWidget {
                     ),
                   ),
                   child: _actionContent(
-                    Icons.replay,
-                    l10n.resultRetake,
+                    retakeIcon,
+                    retakeLabel ?? l10n.resultRetake,
                     verticalIcons,
                   ),
                 ),

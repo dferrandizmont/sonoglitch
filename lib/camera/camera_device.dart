@@ -5,6 +5,7 @@ import 'package:camera/camera.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
+import 'camera_controls.dart';
 import 'raw_frame.dart';
 
 /// The camera that the service drives.
@@ -36,6 +37,24 @@ abstract interface class CameraDevice {
 
   /// Takes a picture and returns the path of the file it was written to.
   Future<String> takePicture();
+
+  /// Whether the camera may have a torch that [setTorch] can light.
+  bool get supportsTorch;
+
+  /// The zoom factors the camera accepts.
+  Future<ZoomRange> zoomRange();
+
+  /// Zooms the preview, the stream and the pictures to [zoom].
+  Future<void> setZoomLevel(double zoom);
+
+  /// Lights or turns off the torch. It throws when the camera has none.
+  Future<void> setTorch(bool on);
+
+  /// The failures that the open camera reports by itself, after it opened.
+  ///
+  /// A device that is unplugged, taken by another app or that crashes tells
+  /// it here, not through a call that was waiting for an answer.
+  Stream<String> get errors;
 
   /// Closes the camera and releases every resource.
   Future<void> dispose();
@@ -81,12 +100,38 @@ ImageFormatGroup get _imageFormatGroup {
 /// The camera of the plugin.
 class PluginCameraDevice implements CameraDevice {
   /// Wraps the controller of the plugin.
-  PluginCameraDevice(this._controller);
+  PluginCameraDevice(this._controller) {
+    _controller.addListener(_onValue);
+  }
 
   final CameraController _controller;
+  final _errors = StreamController<String>.broadcast(sync: true);
+  String? _lastError;
+
+  static const analyzerTimeout = Duration(seconds: 3);
+  static const analyzerUnavailableCode = 'image-analyzer-unavailable';
+
+  @override
+  Stream<String> get errors => _errors.stream;
+
+  void _onValue() {
+    final value = _controller.value;
+    if (!value.hasError) {
+      _lastError = null;
+      return;
+    }
+    final message = value.errorDescription ?? 'The camera reported an error';
+    if (message == _lastError || _errors.isClosed) return;
+    _lastError = message;
+    final ready = _analyzerReady;
+    if (ready != null && !ready.isCompleted) ready.complete(false);
+    _errors.add(message);
+  }
+
   int _streamGeneration = 0;
-  Completer<void>? _analyzerReady;
+  Completer<bool>? _analyzerReady;
   Future<void>? _streamStarting;
+  bool _streamAbandoned = false;
 
   @override
   bool get isStreamingImages => _controller.value.isStreamingImages;
@@ -109,13 +154,13 @@ class PluginCameraDevice implements CameraDevice {
   @override
   Future<void> startImageStream(void Function(RawFrame frame) onFrame) async {
     final generation = ++_streamGeneration;
-    final ready = Completer<void>();
+    final ready = Completer<bool>();
     _analyzerReady = ready;
     final starting = _controller.startImageStream((image) {
       // CameraX 0.7.6 installs its analyzer in an asynchronous onListen.
       // The first frame proves installation has reached setAnalyzer; the
       // public startImageStream future only confirms the subscription.
-      if (!ready.isCompleted) ready.complete();
+      if (!ready.isCompleted) ready.complete(true);
       if (generation == _streamGeneration) onFrame(_toRawFrame(image));
     });
     _streamStarting = starting;
@@ -131,17 +176,28 @@ class PluginCameraDevice implements CameraDevice {
 
   @override
   Future<void> stopImageStream() async {
-    // Invalidate delivery immediately, but leave the subscription alive until
-    // installation is known to have finished. Clearing earlier can be undone
-    // by CameraX's pending setAnalyzer. No timeout can prove installation.
+    if (_streamAbandoned) return;
+    // Clearing before installation can be undone by CameraX's pending
+    // setAnalyzer. If no frame arrives, the whole device must be released.
     _streamGeneration++;
     await _streamStarting;
     final ready = _analyzerReady;
-    if (ready != null) await ready.future;
-    if (_controller.value.isStreamingImages) {
-      await _controller.stopImageStream();
+    _streamAbandoned =
+        ready != null &&
+        !await ready.future.timeout(analyzerTimeout, onTimeout: () => false);
+    try {
+      if (_controller.value.isStreamingImages) {
+        await _controller.stopImageStream();
+      }
+    } finally {
+      if (identical(_analyzerReady, ready)) _analyzerReady = null;
+      if (_streamAbandoned) {
+        throw CameraException(
+          analyzerUnavailableCode,
+          'The camera did not deliver an image from its analyzer',
+        );
+      }
     }
-    if (identical(_analyzerReady, ready)) _analyzerReady = null;
   }
 
   @override
@@ -156,12 +212,34 @@ class PluginCameraDevice implements CameraDevice {
     return file.path;
   }
 
+  // The plugin cannot tell whether a lens has a torch, so the back camera is
+  // assumed to have one and a failure of [setTorch] hides the control.
+  @override
+  bool get supportsTorch =>
+      _controller.description.lensDirection != CameraLensDirection.front;
+
+  @override
+  Future<ZoomRange> zoomRange() async {
+    final min = await _controller.getMinZoomLevel();
+    final max = await _controller.getMaxZoomLevel();
+    return ZoomRange(min, max < min ? min : max);
+  }
+
+  @override
+  Future<void> setZoomLevel(double zoom) => _controller.setZoomLevel(zoom);
+
+  @override
+  Future<void> setTorch(bool on) =>
+      _controller.setFlashMode(on ? FlashMode.torch : FlashMode.off);
+
   @override
   Future<void> dispose() async {
+    _controller.removeListener(_onValue);
     try {
       await stopImageStream();
     } finally {
       await _controller.dispose();
+      await _errors.close();
     }
   }
 }

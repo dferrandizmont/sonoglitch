@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sonoglitch/debug/debug_log.dart';
 import 'package:sonoglitch/effects/style_definition.dart';
+import 'package:sonoglitch/features/settings/self_timer.dart';
 import 'package:sonoglitch/features/styles/style_controller.dart';
 import 'package:sonoglitch/features/styles/style_sheet.dart';
 import 'package:sonoglitch/theme/app_theme.dart';
@@ -77,6 +78,7 @@ Color ringColor(WidgetTester tester) =>
 void main() {
   const controls = [
     'vf-settings',
+    'vf-timer',
     'vf-style-prev',
     'vf-style-bar',
     'vf-style-next',
@@ -152,6 +154,8 @@ void main() {
         switch (key) {
           case 'vf-settings':
             expect(find.text('route'), findsOneWidget);
+          case 'vf-timer':
+            expect(harness.settings.selfTimer, SelfTimer.threeSeconds);
           case 'vf-style-prev':
             expect(styles.style.id, styles.styles.last.id);
           case 'vf-style-bar':
@@ -175,7 +179,7 @@ void main() {
     tester,
   ) async {
     await pumpViewfinder(tester, styles: selectableStyles());
-    for (final key in ['vf-settings', 'vf-auto-shot', 'vf-flip']) {
+    for (final key in ['vf-settings', 'vf-timer', 'vf-auto-shot', 'vf-flip']) {
       final target = keyed(key);
       expect(tester.getSize(target), const Size.square(48));
       final face = find.descendant(

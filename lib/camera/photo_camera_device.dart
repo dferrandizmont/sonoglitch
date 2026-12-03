@@ -6,6 +6,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
 
+import 'camera_controls.dart';
 import 'camera_device.dart';
 import 'raw_frame.dart';
 
@@ -28,6 +29,9 @@ class PhotoCameraDevice implements CameraDevice {
   RawFrame? _frame;
   Timer? _timer;
   bool _disposed = false;
+
+  @override
+  Stream<String> get errors => const Stream<String>.empty();
 
   @override
   bool get isStreamingImages => _timer?.isActive ?? false;
@@ -125,6 +129,21 @@ class PhotoCameraDevice implements CameraDevice {
     );
     await file.writeAsBytes(png!.buffer.asUint8List(), flush: true);
     return file.path;
+  }
+
+  // A picture on disk has no lens: no torch and no zoom.
+  @override
+  bool get supportsTorch => false;
+
+  @override
+  Future<ZoomRange> zoomRange() async => ZoomRange.none;
+
+  @override
+  Future<void> setZoomLevel(double zoom) async {}
+
+  @override
+  Future<void> setTorch(bool on) async {
+    if (on) throw UnsupportedError('A photo has no torch');
   }
 
   @override

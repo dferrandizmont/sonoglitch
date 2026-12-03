@@ -212,6 +212,12 @@ abstract class AppLocalizations {
   /// **'Open system settings'**
   String get onboardingOpenSettings;
 
+  /// Button that continues when both permissions are granted.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue'**
+  String get onboardingContinue;
+
   /// Button that continues when the microphone was refused.
   ///
   /// In en, this message translates to:
@@ -230,6 +236,66 @@ abstract class AppLocalizations {
   /// **'Switch camera'**
   String get viewfinderFlipTooltip;
 
+  /// Tooltip and semantic label of the torch button. Its on or off state is announced separately.
+  ///
+  /// In en, this message translates to:
+  /// **'Torch'**
+  String get viewfinderTorchTooltip;
+
+  /// Tooltip and semantic label of the zoom button, the alternative to pinching. Both zooms are numbers with their multiplication sign; the target is where a tap takes the zoom.
+  ///
+  /// In en, this message translates to:
+  /// **'Zoom {zoom}. Tap to go to {target}'**
+  String viewfinderZoomTooltip(String zoom, String target);
+
+  /// Tooltip and semantic label of the self-timer button. It says the current setting and the one a tap selects, each written by the next three messages.
+  ///
+  /// In en, this message translates to:
+  /// **'Self-timer: {current}. Tap to change to {target}'**
+  String viewfinderTimerTooltip(String current, String target);
+
+  /// The self-timer setting that takes the photo at once, written in the middle of a sentence.
+  ///
+  /// In en, this message translates to:
+  /// **'off'**
+  String get viewfinderTimerOff;
+
+  /// A self-timer setting, written in the middle of a sentence.
+  ///
+  /// In en, this message translates to:
+  /// **'{seconds, plural, =1{1 second} other{{seconds} seconds}}'**
+  String viewfinderTimerSeconds(int seconds);
+
+  /// Tooltip and semantic label of the shutter button while the self-timer counts down.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel the self-timer'**
+  String get viewfinderTimerCancel;
+
+  /// Announced once, when the self-timer starts. It does not change on every second.
+  ///
+  /// In en, this message translates to:
+  /// **'Photo in {seconds} seconds'**
+  String viewfinderTimerCountdown(int seconds);
+
+  /// Small line under the digits of the self-timer countdown.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap the shutter to cancel'**
+  String get viewfinderTimerCancelHint;
+
+  /// Title of the switch that shows a rule-of-thirds grid over the viewfinder.
+  ///
+  /// In en, this message translates to:
+  /// **'Grid'**
+  String get settingsGridTitle;
+
+  /// Subtitle of the grid switch.
+  ///
+  /// In en, this message translates to:
+  /// **'Shows thirds lines over the viewfinder to help you frame. They are never saved in the photo.'**
+  String get settingsGridSubtitle;
+
   /// Tooltip of the settings button.
   ///
   /// In en, this message translates to:
@@ -247,6 +313,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The camera could not be started.'**
   String get viewfinderCameraError;
+
+  /// Message shown when a shutter attempt fails.
+  ///
+  /// In en, this message translates to:
+  /// **'The photo could not be taken.'**
+  String get viewfinderCaptureError;
 
   /// Tooltip of the icon of the noise level.
   ///
@@ -919,6 +991,144 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'No readings. The photo ID stays.'**
   String get resultReadingsHintHidden;
+
+  /// Tooltip and semantics label of the button that opens the photo picker.
+  ///
+  /// In en, this message translates to:
+  /// **'Import a photo from the gallery'**
+  String get viewfinderImportTooltip;
+
+  /// Title of the screen where an imported photo gets the effect.
+  ///
+  /// In en, this message translates to:
+  /// **'Import photo'**
+  String get importTitle;
+
+  /// Semantics label of the preview of the imported photo.
+  ///
+  /// In en, this message translates to:
+  /// **'Preview of the imported photo with the effect'**
+  String get importPreviewLabel;
+
+  /// Message shown when the selected effect preview fails to render.
+  ///
+  /// In en, this message translates to:
+  /// **'The effect preview could not be drawn.'**
+  String get importPreviewFailed;
+
+  /// Button to retry rendering the selected effect preview.
+  ///
+  /// In en, this message translates to:
+  /// **'Try again'**
+  String get importPreviewRetry;
+
+  /// Line under the preview that says where the three controls start.
+  ///
+  /// In en, this message translates to:
+  /// **'Light starts at the brightness of the photo. Noise and movement start at zero.'**
+  String get importHint;
+
+  /// Spoken and shown value of a control of the import screen.
+  ///
+  /// In en, this message translates to:
+  /// **'{percent}%'**
+  String importLevelValue(int percent);
+
+  /// Button that fixes the three controls and the style and makes the photo.
+  ///
+  /// In en, this message translates to:
+  /// **'Apply'**
+  String get importApply;
+
+  /// Button of the result of an imported photo that goes back to its controls.
+  ///
+  /// In en, this message translates to:
+  /// **'Adjust'**
+  String get importAdjust;
+
+  /// Message shown when the chosen photo cannot be read or decoded.
+  ///
+  /// In en, this message translates to:
+  /// **'That photo could not be opened.'**
+  String get importFailed;
+
+  /// Secondary button of the onboarding that opens the demo, for people who have not granted the camera and microphone.
+  ///
+  /// In en, this message translates to:
+  /// **'Try a demo'**
+  String get onboardingDemo;
+
+  /// Spoken hint of the demo button of the onboarding.
+  ///
+  /// In en, this message translates to:
+  /// **'Shows the effect on a sample picture. No permissions needed.'**
+  String get onboardingDemoHint;
+
+  /// Title of the demo screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Demo'**
+  String get demoTitle;
+
+  /// Says that the values shown in the demo are simulated and nothing is measured.
+  ///
+  /// In en, this message translates to:
+  /// **'Demo: simulated sound, light and movement'**
+  String get demoSimulatedLabel;
+
+  /// Semantics label of the sample picture of the demo.
+  ///
+  /// In en, this message translates to:
+  /// **'Sample picture with the effect'**
+  String get demoPreviewLabel;
+
+  /// Label of the choices that show one control of the demo at a time.
+  ///
+  /// In en, this message translates to:
+  /// **'One control at a time'**
+  String get demoPresetsLabel;
+
+  /// Choice of the demo that moves noise, light and movement together.
+  ///
+  /// In en, this message translates to:
+  /// **'Together'**
+  String get demoTogether;
+
+  /// Caption of the demo choice that moves the three controls together.
+  ///
+  /// In en, this message translates to:
+  /// **'The three controls drift on their own, like a place that keeps changing.'**
+  String get demoTogetherBody;
+
+  /// Button of the demo that leaves it and starts the permission flow for the camera.
+  ///
+  /// In en, this message translates to:
+  /// **'Use the camera'**
+  String get demoUseCamera;
+
+  /// Message shown when the sample picture of the demo cannot be drawn.
+  ///
+  /// In en, this message translates to:
+  /// **'The demo could not be drawn.'**
+  String get demoFailed;
+
+  /// Semantics label of the live picture of the viewfinder. Its actions change the style, as a swipe does.
+  ///
+  /// In en, this message translates to:
+  /// **'Camera preview'**
+  String get viewfinderPreviewLabel;
+
+  /// Semantics label of the processed photo of the result screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Photo with the effect'**
+  String get resultPhotoLabel;
+
+  /// Semantics label of the photo of the result screen while the original is shown.
+  ///
+  /// In en, this message translates to:
+  /// **'Original photo, without the effect'**
+  String get resultOriginalPhotoLabel;
 }
 
 class _AppLocalizationsDelegate

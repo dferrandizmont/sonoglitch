@@ -1,6 +1,7 @@
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 
 import '../../theme/app_theme.dart';
 
@@ -14,6 +15,8 @@ class ResultPicture extends StatelessWidget {
     required this.showOriginal,
     required this.photo,
     required this.compareLabel,
+    required this.photoLabel,
+    required this.originalLabel,
     required this.onToggleOriginal,
     required this.onHoldingChanged,
   });
@@ -33,12 +36,23 @@ class ResultPicture extends StatelessWidget {
   /// What the button of the comparison says.
   final String compareLabel;
 
+  /// What the picture says to a screen reader while the photo with the effect
+  /// is shown.
+  final String photoLabel;
+
+  /// What it says while the original is really shown: only when there is one.
+  final String originalLabel;
+
   final VoidCallback onToggleOriginal;
   final ValueChanged<bool> onHoldingChanged;
 
   @override
   Widget build(BuildContext context) {
-    final image = showOriginal && original != null ? original : composed;
+    // Holding the photo asks for the original even when there is none (a
+    // photo that was rendered before it arrived): what is shown, and so what
+    // is said, follows the picture that is really there.
+    final originalShown = showOriginal && original != null;
+    final image = originalShown ? original : composed;
     if (image == null) return const SizedBox.shrink();
     // Fit the stack to the image so Compare follows the actual photo corner.
     return LayoutBuilder(
@@ -48,7 +62,7 @@ class ResultPicture extends StatelessWidget {
           Size(image.width.toDouble(), image.height.toDouble()),
           constraints.biggest,
         ).destination;
-        final photoRect = showOriginal && original != null
+        final photoRect = originalShown
             ? const Rect.fromLTWH(0, 0, 1, 1)
             : photo;
         return SizedBox.fromSize(
@@ -56,11 +70,25 @@ class ResultPicture extends StatelessWidget {
           child: Stack(
             children: [
               Positioned.fill(
-                child: GestureDetector(
-                  onLongPressStart: (_) => onHoldingChanged(true),
-                  onLongPressEnd: (_) => onHoldingChanged(false),
-                  onLongPressCancel: () => onHoldingChanged(false),
-                  child: RawImage(image: image, fit: BoxFit.contain),
+                // Holding the photo has no equivalent for a screen reader, which
+                // cannot keep a finger down: the picture offers the comparison
+                // as an action, next to the button that does the same.
+                child: Semantics(
+                  image: true,
+                  label: originalShown ? originalLabel : photoLabel,
+                  customSemanticsActions: original == null
+                      ? null
+                      : {
+                          CustomSemanticsAction(label: compareLabel):
+                              onToggleOriginal,
+                        },
+                  child: GestureDetector(
+                    excludeFromSemantics: true,
+                    onLongPressStart: (_) => onHoldingChanged(true),
+                    onLongPressEnd: (_) => onHoldingChanged(false),
+                    onLongPressCancel: () => onHoldingChanged(false),
+                    child: RawImage(image: image, fit: BoxFit.contain),
+                  ),
                 ),
               ),
               Positioned.fill(

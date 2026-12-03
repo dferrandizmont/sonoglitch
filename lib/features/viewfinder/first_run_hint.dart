@@ -64,20 +64,25 @@ class FirstRunHint extends StatelessWidget {
               ),
               SizedBox.square(
                 dimension: AppTheme.touchTarget,
-                child: IconButton(
-                  tooltip: l10n.viewfinderTipDismiss,
-                  onPressed: onDismiss,
-                  style: IconButton.styleFrom(
-                    animationDuration: AppTheme.motionDuration(
-                      context,
-                      AppTheme.pressDuration,
+                // The label is the icon's: a tooltip with the same words would
+                // be read a second time.
+                child: Tooltip(
+                  message: l10n.viewfinderTipDismiss,
+                  excludeFromSemantics: true,
+                  child: IconButton(
+                    onPressed: onDismiss,
+                    style: IconButton.styleFrom(
+                      animationDuration: AppTheme.motionDuration(
+                        context,
+                        AppTheme.pressDuration,
+                      ),
                     ),
-                  ),
-                  icon: Icon(
-                    Icons.close,
-                    size: AppTheme.buttonIconSize,
-                    semanticLabel: l10n.viewfinderTipDismiss,
-                    color: AppTheme.textSecondary,
+                    icon: Icon(
+                      Icons.close,
+                      size: AppTheme.buttonIconSize,
+                      semanticLabel: l10n.viewfinderTipDismiss,
+                      color: AppTheme.textSecondary,
+                    ),
                   ),
                 ),
               ),

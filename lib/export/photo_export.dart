@@ -90,6 +90,9 @@ class PhotoExporter {
       throw ArgumentError.value(retainedImageBytes, 'retainedImageBytes');
     }
     if (cancelled?.call() ?? false) throw const ExportCancelled();
+    final maxDecodePixels = source is EncodedStill
+        ? source.maxDecodePixels
+        : null;
     // Probe both the decoder and the decorated output before allocating either.
     final preliminary = ExportPlan.build(
       sourceWidth: source.width,
@@ -97,6 +100,7 @@ class PhotoExporter {
       quality: quality,
       format: format,
       textureLimit: source.width > source.height ? source.width : source.height,
+      maxDecodePixels: maxDecodePixels,
     );
     final preliminaryLayout = ExportLayoutPlan.build(
       layout: layout,
@@ -124,6 +128,7 @@ class PhotoExporter {
         quality: level,
         format: format,
         textureLimit: side,
+        maxDecodePixels: maxDecodePixels,
       );
       ExportLayoutPlan layoutAt(ExportPlan plan) => ExportLayoutPlan.build(
         layout: layout,

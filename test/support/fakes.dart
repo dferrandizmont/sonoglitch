@@ -10,11 +10,13 @@ import 'package:sonoglitch/ambient/clock.dart';
 import 'package:sonoglitch/ambient/context_sensors.dart';
 import 'package:sonoglitch/ambient/motion_service.dart';
 import 'package:sonoglitch/ambient/signature/signature_signals.dart';
+import 'package:sonoglitch/camera/camera_controls.dart';
 import 'package:sonoglitch/camera/camera_device.dart';
 import 'package:sonoglitch/camera/camera_service.dart';
 import 'package:sonoglitch/camera/frame_converter.dart';
 import 'package:sonoglitch/camera/raw_frame.dart';
 import 'package:sonoglitch/debug/capture_timings.dart';
+import 'package:sonoglitch/effects/style_definition.dart';
 import 'package:sonoglitch/export/export_file_type.dart';
 import 'package:sonoglitch/export/export_format.dart';
 import 'package:sonoglitch/export/export_layout.dart';
@@ -55,6 +57,9 @@ class FakeCameraService extends CameraService {
   /// Publishes a picture in the live stream.
   void publishFrame(ui.Image image) => frame.value = image;
 
+  /// Makes the camera report [value], as a camera that was just opened does.
+  void publishControls(CameraControls value) => controls.value = value;
+
   @override
   Future<void> initialize({
     CameraLensDirection direction = CameraLensDirection.back,
@@ -77,6 +82,8 @@ class FakeCameraService extends CameraService {
   @override
   Future<void> flip() async {
     flips++;
+    // Like the real camera: the other lens has to report its own controls.
+    controls.value = CameraControls.none;
   }
 
   @override
@@ -118,6 +125,14 @@ class FakeCameraDevice implements CameraDevice {
   /// Completes when a picture is asked for.
   final Completer<void> pictureAsked = Completer<void>();
 
+  final _errors = StreamController<String>.broadcast(sync: true);
+
+  /// Makes the open camera report a failure by itself.
+  void fail(String message) => _errors.add(message);
+
+  @override
+  Stream<String> get errors => _errors.stream;
+
   /// Whether the camera was opened.
   bool opened = false;
 
@@ -143,6 +158,8 @@ class FakeCameraDevice implements CameraDevice {
   int resumeFailures = 0;
   bool failInitializeAfterOpen = false;
   bool failStop = false;
+  void Function()? afterOpen;
+  Future<void> Function()? beforeStartStream;
   void Function(RawFrame)? get frameCallback => _onFrame;
 
   @override
@@ -178,6 +195,7 @@ class FakeCameraDevice implements CameraDevice {
     final gate = openGate;
     if (gate != null) await gate.future;
     opened = true;
+    afterOpen?.call();
     if (failInitializeAfterOpen) {
       throw CameraException(
         'orientation-lock-failed',
@@ -189,6 +207,8 @@ class FakeCameraDevice implements CameraDevice {
   @override
   Future<void> startImageStream(void Function(RawFrame frame) onFrame) async {
     operations.add('startStream');
+    final before = beforeStartStream;
+    if (before != null) await before();
     _onFrame = onFrame;
     starts++;
     isStreamingImages = true;
@@ -205,6 +225,9 @@ class FakeCameraDevice implements CameraDevice {
   @override
   Future<String> takePicture() async {
     if (!pictureAsked.isCompleted) pictureAsked.complete();
+    operations.add('takePicture');
+    shotZooms.add(zoom);
+    shotTorch.add(torchLit);
     final gate = pictureGate;
     if (gate != null) await gate.future;
     final path = picturePath;
@@ -217,6 +240,66 @@ class FakeCameraDevice implements CameraDevice {
     closings++;
     isStreamingImages = false;
     _onFrame = null;
+  }
+
+  /// Whether the camera says it may have a torch.
+  @override
+  bool supportsTorch = true;
+
+  /// The zoom range the camera reports.
+  ZoomRange range = const ZoomRange(1, 8);
+
+  /// The torch commands the camera received, in order.
+  final torchCommands = <bool>[];
+
+  /// The zoom levels the camera received, in order.
+  final zoomLevels = <double>[];
+
+  /// Makes the torch fail like a camera without one.
+  bool failTorch = false;
+
+  /// Makes only the commands that turn the torch off fail.
+  bool failTorchOff = false;
+
+  /// Makes the zoom commands fail.
+  bool failZoom = false;
+
+  Future<void> Function()? beforeZoom;
+  Future<void> Function(bool on)? beforeTorch;
+
+  /// The zoom the camera really has: the last one it accepted.
+  double zoom = 1;
+
+  /// Whether the torch is really lit: the last command it accepted.
+  bool torchLit = false;
+
+  /// The zoom the camera had at every picture it took.
+  final shotZooms = <double>[];
+
+  /// Whether the torch was lit at every picture it took.
+  final shotTorch = <bool>[];
+
+  @override
+  Future<ZoomRange> zoomRange() async => range;
+
+  @override
+  Future<void> setZoomLevel(double zoom) async {
+    operations.add('zoom $zoom');
+    final before = beforeZoom;
+    if (before != null) await before();
+    if (failZoom) throw StateError('no zoom');
+    zoomLevels.add(zoom);
+    this.zoom = zoom;
+  }
+
+  @override
+  Future<void> setTorch(bool on) async {
+    operations.add('torch $on');
+    final before = beforeTorch;
+    if (before != null) await before(on);
+    if (failTorch || (failTorchOff && !on)) throw StateError('no torch');
+    torchCommands.add(on);
+    torchLit = on;
   }
 
   /// Publishes a frame in the stream.
@@ -489,6 +572,9 @@ class FakeStyleController extends StyleController {
   /// The times of the animation of every still, in order.
   final List<double> times = [];
 
+  /// The styles every still was asked to be drawn with, in order.
+  final List<StyleDefinition?> styleRequests = [];
+
   /// The picture returned by [renderStill].
   ui.Image? still;
 
@@ -498,8 +584,10 @@ class FakeStyleController extends StyleController {
     required AmbientState ambient,
     required double time,
     int maxSide = 2048,
+    StyleDefinition? style,
   }) async {
     times.add(time);
+    styleRequests.add(style);
     final image = still;
     if (image == null) return source;
     return image;

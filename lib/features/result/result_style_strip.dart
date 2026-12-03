@@ -36,6 +36,7 @@ class ResultStyleStrip extends StatelessWidget {
     return Semantics(
       container: true,
       explicitChildNodes: true,
+      header: true,
       label: l10n.resultStyleLabel,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,

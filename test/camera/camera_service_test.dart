@@ -1,6 +1,4 @@
-import 'dart:convert';
 import 'dart:io';
-import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:camera/camera.dart';
@@ -12,29 +10,8 @@ import 'package:sonoglitch/camera/exif.dart';
 import 'package:sonoglitch/camera/still_source.dart';
 import 'package:sonoglitch/debug/debug_log.dart';
 
+import '../support/exif_jpeg.dart';
 import '../support/fakes.dart';
-
-/// The JPEG fixture: an asymmetric 4x2 grayscale picture with a real EXIF block.
-/// The orientation byte lives at offset 0x1E (low byte, little endian).
-final Uint8List _jpegFixture = base64Decode(
-  '/9j/4QAiRXhpZgAASUkqAAgAAAABABIBAwABAAAAAQAAAAAAAAD/4AAQSkZJRgABAQAAAQABAAD/'
-  '2wBDAAEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEB'
-  'AQEBAQEBAQEBAQH/wAALCAACAAQBAREA/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL'
-  '/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2Jy'
-  'ggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWG'
-  'h4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo'
-  '6erx8vP09fb3+Pn6/9oACAEBAAA/AP3m/wCCbfwC+BP/AAyZ8P8A/iyvwl/5bf8ANOPB3/Plp3/U'
-  'Gr//2Q==',
-);
-
-/// Copies the fixture and writes [orientation] into its EXIF tag.
-Uint8List _jpegWithOrientation(int orientation) {
-  final bytes = Uint8List.fromList(_jpegFixture);
-  // The orientation SHORT is at offset 0x1E in little endian (low byte first).
-  bytes[0x1E] = orientation & 0xFF;
-  bytes[0x1F] = (orientation >> 8) & 0xFF;
-  return bytes;
-}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -54,7 +31,7 @@ void main() {
         final outputs = <List<int>>[];
         for (final exif in [6, 5]) {
           final file = File('${directory.path}/still.jpg')
-            ..writeAsBytesSync(_jpegWithOrientation(exif));
+            ..writeAsBytesSync(jpegWithOrientation(exif));
           final motion = MotionService(
             samples: const Stream<AccelSample>.empty(),
             gyroSamples: const Stream<AccelSample>.empty(),
@@ -140,7 +117,7 @@ void main() {
         final camera = CameraService(light: LightService(), log: DebugLog());
 
         final decoded = await camera.decodeStill(
-          _jpegWithOrientation(1),
+          jpegWithOrientation(1),
           description,
         );
         addTearDown(decoded.dispose);
@@ -157,7 +134,7 @@ void main() {
       final camera = CameraService(light: LightService(), log: DebugLog());
 
       final decoded = await camera.decodeStill(
-        _jpegWithOrientation(6),
+        jpegWithOrientation(6),
         description,
       );
       addTearDown(decoded.dispose);
@@ -170,7 +147,7 @@ void main() {
       final camera = CameraService(light: LightService(), log: DebugLog());
 
       final decoded = await camera.decodeStill(
-        _jpegWithOrientation(8),
+        jpegWithOrientation(8),
         description,
       );
       addTearDown(decoded.dispose);
@@ -183,7 +160,7 @@ void main() {
       final camera = CameraService(light: LightService(), log: DebugLog());
 
       final decoded = await camera.decodeStill(
-        _jpegWithOrientation(2),
+        jpegWithOrientation(2),
         description,
       );
       addTearDown(decoded.dispose);
@@ -198,7 +175,7 @@ void main() {
       final camera = CameraService(light: LightService(), log: DebugLog());
 
       final decoded = await camera.decodeStill(
-        _jpegWithOrientation(3),
+        jpegWithOrientation(3),
         description,
       );
       addTearDown(decoded.dispose);
@@ -228,7 +205,7 @@ void main() {
       test('orientation $orientation keeps the expected corners', () async {
         final camera = CameraService(light: LightService(), log: DebugLog());
         final image = await camera.decodeStill(
-          _jpegWithOrientation(orientation),
+          jpegWithOrientation(orientation),
           description,
         );
         addTearDown(image.dispose);
@@ -316,7 +293,7 @@ void main() {
       () async {
         final camera = CameraService(light: LightService(), log: DebugLog());
         final source = await EncodedStill.read(
-          _jpegWithOrientation(orientation),
+          jpegWithOrientation(orientation),
           (data, width, height) => camera.decodeStill(
             data,
             description,
@@ -332,4 +309,48 @@ void main() {
       },
     );
   }
+
+  test('reports a live failure during camera initialization', () async {
+    final device = FakeCameraDevice();
+    device.afterOpen = () => device.fail('failure during orientation lock');
+    final camera = CameraService(
+      light: LightService(),
+      log: DebugLog(),
+      lister: () async => [description],
+      deviceFactory: (_, _) => device,
+    );
+    addTearDown(camera.dispose);
+    final failures = <String>[];
+    final subscription = camera.failures.listen(failures.add);
+    addTearDown(subscription.cancel);
+
+    await camera.initialize();
+
+    expect(failures, ['failure during orientation lock']);
+    expect(camera.hasLiveFailure, isTrue);
+  });
+
+  test('a failure of the open camera is reported while it is in use', () async {
+    final device = FakeCameraDevice();
+    final camera = CameraService(
+      light: LightService(),
+      log: DebugLog(),
+      lister: () async => [description],
+      deviceFactory: (_, _) => device,
+    );
+    final failures = <String>[];
+    camera.failures.listen(failures.add);
+    await camera.initialize();
+
+    device.fail('the camera was taken by another app');
+    expect(failures, ['the camera was taken by another app']);
+
+    await camera.dispose();
+    device.fail('too late');
+    expect(
+      failures,
+      hasLength(1),
+      reason: 'a closed camera is not listened to',
+    );
+  });
 }

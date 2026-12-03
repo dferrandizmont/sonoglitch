@@ -83,6 +83,31 @@ void main() {
     expect(camera.isStreaming, isFalse);
   });
 
+  test(
+    'a stream configuration error releases the device without retrying',
+    () async {
+      final devices = <FakeCameraDevice>[];
+      final camera = CameraService(
+        light: LightService(),
+        log: DebugLog(),
+        lister: () async => const [description],
+        deviceFactory: (_, _) {
+          final device = FakeCameraDevice();
+          device.beforeStartStream = () async => throw CameraException(
+            'camera-error',
+            'Stream configuration failed',
+          );
+          devices.add(device);
+          return device;
+        },
+      );
+      await expectLater(camera.initialize(), throwsA(isA<CameraException>()));
+      expect(devices.single.closings, 1);
+      expect(camera.isStreaming, isFalse);
+      await camera.dispose();
+    },
+  );
+
   test('a camera that opens while the service is closed is released', () async {
     final gate = Completer<void>();
     final devices = <FakeCameraDevice>[];

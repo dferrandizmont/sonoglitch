@@ -127,6 +127,17 @@ class ResultExportController {
   /// It starts as the style of the capture and changes with [selectStyle].
   String get styleId => _styleId;
 
+  /// Whether the photo comes from the gallery.
+  ///
+  /// Such a photo has no measured readings and no context, so the strip of
+  /// readings is not offered and nothing of the place is printed.
+  bool get imported => _result.imported;
+
+  /// The layouts the screen offers for this photo.
+  List<ExportLayout> get layouts => imported
+      ? const [ExportLayout.full, ExportLayout.poster]
+      : ExportLayout.values;
+
   /// Whether the photo can be drawn again with another style.
   ///
   /// A capture that only holds a finished picture cannot.
@@ -187,8 +198,8 @@ class ResultExportController {
 
   /// Starts the composition and the copy of the original.
   void initialize() {
-    _layout = _settings.exportLayout;
-    _readingsMode = _settings.exportReadingsMode;
+    _layout = _startLayout(_settings);
+    _readingsMode = _startReadingsMode(_settings);
     _quality = _result.quality;
     _settingsQuality = _settings.exportQuality;
     _capture = ResultCaptureLease(_result, _onSourceReleased);
@@ -240,8 +251,8 @@ class ResultExportController {
       _quality = result.quality;
       _styleId = result.styleId;
       _format = ExportFormat.original;
-      _layout = settings.exportLayout;
-      _readingsMode = settings.exportReadingsMode;
+      _layout = _startLayout(settings);
+      _readingsMode = _startReadingsMode(settings);
       _comparison.load(_key(original: true));
       _compose();
       _thumbnails.start();
@@ -249,6 +260,19 @@ class ResultExportController {
       _compose();
     }
   }
+
+  /// The layout the photo starts with: the remembered one, unless the photo
+  /// has no readings to put in the sound strip.
+  ExportLayout _startLayout(AppSettings settings) =>
+      _result.imported && settings.exportLayout == ExportLayout.soundStrip
+      ? ExportLayout.full
+      : settings.exportLayout;
+
+  /// An imported photo prints no readings, whatever the setting says.
+  ExportReadingsMode _startReadingsMode(AppSettings settings) =>
+      _result.imported
+      ? ExportReadingsMode.hidden
+      : settings.exportReadingsMode;
 
   void _settingsChanged() {
     if (_closing) return;
@@ -616,7 +640,7 @@ class ResultExportController {
 
   /// Picks the layout of the export and composes it again.
   void selectLayout(ExportLayout layout) {
-    if (layout == _layout || _busy || _closing) {
+    if (layout == _layout || _busy || _closing || !layouts.contains(layout)) {
       return;
     }
     _layout = layout;
@@ -629,7 +653,7 @@ class ResultExportController {
 
   /// Picks which readings the strip and the poster print and composes again.
   void selectReadingsMode(ExportReadingsMode mode) {
-    if (mode == _readingsMode || _busy || _closing) {
+    if (mode == _readingsMode || _busy || _closing || imported) {
       return;
     }
     _readingsMode = mode;

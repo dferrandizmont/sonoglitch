@@ -17,6 +17,7 @@ class CaptureResult {
     required this.styleId,
     this.context,
   }) : _rendered = rendered, // ignore: prefer_initializing_formals
+       imported = false,
        source = null,
        render = null,
        time = 0,
@@ -30,9 +31,16 @@ class CaptureResult {
     required this.styleId,
     this.time = 0,
     this.context,
+    this.imported = false,
   }) : _rendered = null;
 
   final ExportContext? context;
+
+  /// Whether the picture comes from the gallery instead of the camera.
+  ///
+  /// An imported photo has no measured readings and no context: its three
+  /// values were set by hand, so nothing of the place is printed or shown.
+  final bool imported;
   final StillSource? source;
   final StillRender? render;
   final ExportQuality quality;

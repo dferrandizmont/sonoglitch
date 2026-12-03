@@ -257,7 +257,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 400));
       expect(harness.result, isNull);
       expect(
-        find.text('The camera could not be started.'),
+        find.text('The photo could not be taken.'),
         findsOneWidget,
         reason: 'capture error is reported',
       );

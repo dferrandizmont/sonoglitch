@@ -1,0 +1,1 @@
+New: torch, pinch and 1×/2× zoom, a 3 or 10 s self-timer and an optional thirds grid. Import a photo from your gallery and give it any style. Try a demo with no permissions. Better TalkBack support.
