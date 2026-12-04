@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 
 import '../../l10n/app_localizations.dart';
 import '../../theme/app_theme.dart';
 import '../../theme/fringe.dart';
+import 'viewfinder_burst_ring.dart';
 import 'viewfinder_controls.dart';
 
 /// The row of the shutter, the auto shot and the flip.
@@ -21,7 +23,10 @@ class ViewfinderShutterRow extends StatelessWidget {
     required this.onShutter,
     required this.onFlip,
     required this.shutterLabel,
+    this.onBurst,
     this.counting = false,
+    this.burstActive = false,
+    this.burstShot = 0,
     this.cancelLabel = '',
   });
   final bool armed;
@@ -31,11 +36,18 @@ class ViewfinderShutterRow extends StatelessWidget {
   /// auto shot is locked.
   final bool counting;
 
+  /// Whether a burst is being taken: four arcs show round the shutter.
+  final bool burstActive;
+
+  /// How many photos of the burst have been taken: the arcs lit.
+  final int burstShot;
+
   /// What the shutter says while the countdown runs.
   final String cancelLabel;
   final Animation<double> pulse;
   final VoidCallback onAutoShot;
   final VoidCallback onShutter;
+  final VoidCallback? onBurst;
   final VoidCallback onFlip;
   final String shutterLabel;
 
@@ -118,11 +130,31 @@ class ViewfinderShutterRow extends StatelessWidget {
                       ),
                     ),
                   ),
+                if (burstActive)
+                  Positioned.fill(
+                    left:
+                        -(AppTheme.pulseRingDiameter - AppTheme.shutterSize) /
+                        2,
+                    right:
+                        -(AppTheme.pulseRingDiameter - AppTheme.shutterSize) /
+                        2,
+                    top:
+                        -(AppTheme.pulseRingDiameter - AppTheme.shutterSize) /
+                        2,
+                    bottom:
+                        -(AppTheme.pulseRingDiameter - AppTheme.shutterSize) /
+                        2,
+                    child: ViewfinderBurstRing(shot: burstShot),
+                  ),
                 ViewfinderPressTarget(
                   label: counting ? cancelLabel : shutterLabel,
                   circularFocus: true,
                   enabled: !busy,
                   onPressed: busy ? null : onShutter,
+                  onLongPress: busy || counting ? null : onBurst,
+                  longPressAction: CustomSemanticsAction(
+                    label: l10n.burstAction,
+                  ),
                   builder: (context, pressed) => Stack(
                     fit: StackFit.expand,
                     children: [

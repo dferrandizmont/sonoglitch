@@ -362,6 +362,65 @@
     "description": "Tooltip and semantics label of the button that compares the photo with the original one."
   },
   "resultSave": "Save",
+  "burstSaveAll": "Save all",
+  "@burstSaveAll": {
+    "description": "Button to save the photos in a burst"
+  },
+  "burstAction": "Burst",
+  "@burstAction": {
+    "description": "Accessibility action for taking a burst"
+  },
+  "burstFrameLabel": "Photo {index} of {total}",
+  "@burstFrameLabel": {
+    "description": "Accessibility label for a photo in the burst selector",
+    "placeholders": {
+      "index": {"type": "int"},
+      "total": {"type": "int"}
+    }
+  },
+  "burstFramesLabel": "Burst",
+  "@burstFramesLabel": {
+    "description": "Heading of the photo selector of a burst, above the thumbnails"
+  },
+  "burstTaking": "Taking a burst…",
+  "@burstTaking": {
+    "description": "Status line while a burst is being taken"
+  },
+  "burstTakingCount": "Taking photo {shot} of {total}…",
+  "@burstTakingCount": {
+    "description": "Status line while a burst is being taken, with the photo being taken",
+    "placeholders": {
+      "shot": {"type": "int"},
+      "total": {"type": "int"}
+    }
+  },
+  "burstSaving": "Saving…",
+  "@burstSaving": {
+    "description": "Label of the Save all button while the photos of a burst are being saved"
+  },
+  "burstHint": "Hold the shutter for a burst of {count}.",
+  "@burstHint": {
+    "description": "Quiet tip above the shutter, while the first-run tip is on, that explains the burst",
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "burstCaptureIncomplete": "Some photos could not be taken.",
+  "burstSaved": "{saved, plural, one{1 photo saved.} other{{saved} photos saved.}}",
+  "@burstSaved": {
+    "description": "Confirmation that all burst photos were saved",
+    "placeholders": {
+      "saved": {"type": "int"}
+    }
+  },
+  "burstSaveFailed": "{saved} of {total} saved. Tap Save all to retry the rest.",
+  "@burstSaveFailed": {
+    "description": "Counts after an incomplete burst save, and how to retry",
+    "placeholders": {
+      "saved": {"type": "int"},
+      "total": {"type": "int"}
+    }
+  },
   "@resultSave": {
     "description": "Button that saves the photo in the gallery."
   },
@@ -531,6 +590,11 @@
   "intensitySubtle": "Subtle",
   "intensityNormal": "Normal",
   "intensityExtreme": "Extreme",
+  "sensorResponseTitle": "Sensor response",
+  "sensorResponseSubtitle": "How fast the effect follows the room. It does not change how strong the effect is.",
+  "sensorResponseFast": "Fast",
+  "sensorResponseNormal": "Normal",
+  "sensorResponseSlow": "Slow",
   "viewfinderStyleButton": "Style: {name}. Tap to choose",
   "@viewfinderStyleButton": {
     "description": "Semantics label of the button that opens the sheet of the styles.",
@@ -601,9 +665,25 @@
   "@styleDescThermal": {
     "description": "One-line description of the Thermal style."
   },
+  "styleDescChladni": "Sand settles along the lines of a vibrating plate",
+  "@styleDescChladni": {
+    "description": "One-line description of the Chladni style."
+  },
+  "styleDescBleed": "Ink and colour run outwards from every edge",
+  "@styleDescBleed": {
+    "description": "One-line description of the Bleed style."
+  },
   "styleDescPrism": "Flowing warp that splits colours",
   "@styleDescPrism": {
     "description": "One-line description of the Prism style."
+  },
+  "styleDescMosaic": "The photo rebuilt from glass tiles",
+  "@styleDescMosaic": {
+    "description": "One-line description of the Mosaic style."
+  },
+  "styleDescKaleido": "Mirrored wedges folding into a mandala",
+  "@styleDescKaleido": {
+    "description": "One-line description of the Kaleido style."
   },
   "resultLayoutHintFull": "Just the photo.",
   "@resultLayoutHintFull": {

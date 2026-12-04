@@ -1,6 +1,6 @@
 id = "sonoglitch"
 domain = "sonoglitch.mainshai.com"
-version = "1.1.0"
+version = "1.2.0"
 languages = ["en", "es"]
 default_language = "en"
 brand = "#6E5AA8"
@@ -10,12 +10,12 @@ repo_url = "https://github.com/dferrandizmont/sonoglitch"
 contact_email = "sonoglitch@mainshai.com"
 screenshots = [
   "01-prism-live",
-  "02-thermal-live",
-  "03-ripple-live",
-  "05-result-sound-strip",
-  "04-result-full",
-  "07-before-after",
-  "06-result-poster",
+  "02-mosaic-live",
+  "03-chladni-live",
+  "04-bleed-live",
+  "05-burst-live",
+  "06-result-burst",
+  "07-result-sound-strip",
   "08-landscape-result",
 ]
 privacy_omit_title = true

@@ -2,6 +2,8 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:ui' as ui;
 
+import 'package:flutter/foundation.dart';
+
 // The public arguments name the sources; the fields stay private.
 // ignore_for_file: prefer_initializing_formals
 
@@ -71,6 +73,7 @@ class ResultExportController {
     required DebugLog log,
     required CaptureMetrics capture,
     required ResultExportHost host,
+    this.burst,
     PhotoExporter? photoExporter,
     StyleStills? styleStills,
     void Function()? onSourceReleased,
@@ -93,6 +96,7 @@ class ResultExportController {
   final PhotoExporter? _photoExporter;
   final StyleStills _stills;
   final bool _ownsStills;
+  final List<CaptureResult>? burst;
 
   CaptureResult _result;
   AppSettings _settings;
@@ -115,12 +119,20 @@ class ResultExportController {
   late ExportQuality _quality;
   late ExportQuality _settingsQuality;
   Future<void>? _sourceWork;
+  Future<void>? _comparisonWork;
+  Completer<void>? _platformWork;
+  ({List<ResultCacheKey> keys, Set<int> failed})? _burstRetry;
   bool _closing = false;
   ui.Image? _transitionImage;
   bool _busy = false;
   int? _processingPixels;
   bool _processing = false;
+  bool _savingBurst = false;
   int _requests = 0;
+  int _selectedFrame = 0;
+
+  CaptureResult get result => _result;
+  int get selectedFrame => _selectedFrame;
 
   /// The id of the style the photo is drawn with.
   ///
@@ -175,6 +187,7 @@ class ResultExportController {
 
   /// Whether the platform is saving or sharing.
   bool get busy => _busy;
+  bool get savingBurst => _savingBurst;
 
   /// Whether the screen is closing.
   bool get closing => _closing;
@@ -217,13 +230,13 @@ class ResultExportController {
       log: _log,
       isMounted: () => _host.mounted,
       isClosing: () => _closing,
-      isBusy: () => _processing,
+      isBusy: () => _processing || _busy,
       result: () => _result,
       notify: _host.notify,
     );
     _settings.addListener(_settingsChanged);
     _compose();
-    _comparison.load(_key(original: true));
+    _loadComparison();
     // The previews wait until the main picture is on screen.
     _thumbnails.start();
   }
@@ -243,23 +256,49 @@ class ResultExportController {
     }
     _onSourceReleased = onSourceReleased;
     if (!identical(_result, result)) {
-      _result = result;
-      _requests++;
-      _clearResults();
-      _capture.retire();
-      _capture = ResultCaptureLease(result, onSourceReleased);
+      _replaceResult(result);
       _quality = result.quality;
       _styleId = result.styleId;
       _format = ExportFormat.original;
       _layout = _startLayout(settings);
       _readingsMode = _startReadingsMode(settings);
-      _comparison.load(_key(original: true));
+      _loadComparison();
       _compose();
       _thumbnails.start();
     } else if (_requestedKey != _key()) {
       _compose();
     }
   }
+
+  void _replaceResult(CaptureResult result) {
+    _result = result;
+    _requests++;
+    _clearResults();
+    _capture.retire();
+    _capture = ResultCaptureLease(result, _onSourceReleased);
+  }
+
+  void selectFrame(int index) {
+    final frames = burst;
+    if (frames == null ||
+        !selectorsEnabled ||
+        index == _selectedFrame ||
+        index < 0 ||
+        index >= frames.length) {
+      return;
+    }
+    final next = frames[index];
+    _styleId = _frameStyle(next);
+    _selectedFrame = index;
+    _replaceResult(next);
+    _compose();
+    _loadComparison();
+    _thumbnails.start();
+    _host.notify();
+  }
+
+  String _frameStyle(CaptureResult frame) =>
+      _styleId == _result.styleId ? frame.styleId : _styleId;
 
   /// The layout the photo starts with: the remembered one, unless the photo
   /// has no readings to put in the sound strip.
@@ -297,23 +336,41 @@ class ResultExportController {
     _thumbnails.clear();
   }
 
-  /// Releases the pictures and the files of the screen.
-  void dispose() {
+  void _loadComparison() {
+    final previous = _comparisonWork;
+    final current = _comparison.load(_key(original: true));
+    _comparisonWork = previous == null
+        ? current
+        : Future.wait([previous, current]).then((_) {});
+  }
+
+  /// Releases the pictures and files and waits for in-flight source reads.
+  Future<void> dispose() async {
     _closing = true;
     _requests++;
     _settings.removeListener(_settingsChanged);
+    final platformWork = _platformWork;
+    if (platformWork != null) await platformWork.future;
     _clearResults();
     _capture.retire();
+    if (burst != null) {
+      await _sourceWork;
+      await _comparisonWork;
+      await _thumbnails.drained;
+    }
     if (_ownsStills) _stills.dispose();
   }
 
   /// The values that the layouts typeset.
-  ExportLayoutValues get _values => ExportLayoutValues.fromAmbient(
-    _result.ambient,
-    styleName: _styleName(_styleId),
-    context: _settings.contextLineEnabled ? _result.context : null,
-    photoId: _result.identity?.displayId,
-    readingsMode: _readingsMode,
+  ExportLayoutValues _valuesFor(
+    ResultCacheKey key,
+    ExportReadingsMode readingsMode,
+  ) => ExportLayoutValues.fromAmbient(
+    key.capture.ambient,
+    styleName: _styleName(key.styleId),
+    context: key.contextLine ? key.capture.context : null,
+    photoId: key.capture.identity?.displayId,
+    readingsMode: readingsMode,
   );
 
   /// The name of the style the photo is drawn with, for the poster.
@@ -324,9 +381,9 @@ class ResultExportController {
     return id;
   }
 
-  ResultCacheKey _key({bool original = false}) => (
-    capture: _result,
-    styleId: _styleId,
+  ResultCacheKey _key({bool original = false, CaptureResult? frame}) => (
+    capture: frame ?? _result,
+    styleId: frame == null ? _styleId : _frameStyle(frame),
     format: _format,
     layout: _layout,
     // The full layout has no readings: its picture does not depend on the mode.
@@ -373,7 +430,7 @@ class ResultExportController {
     final capture = _capture;
     final result = key.capture;
     final export = _export;
-    final values = _values;
+    final values = _valuesFor(key, _readingsMode);
     final render = result.source == null
         ? null
         : _renderFor(key.styleId, result);
@@ -535,26 +592,92 @@ class ResultExportController {
   Future<void> save() async {
     final file = _file;
     if (!ready || file == null) return;
-    _busy = true;
-    _host.notify();
+    _beginPlatformWork();
     try {
       await _export.saveToGallery(file);
-      if (!_host.mounted) return;
+      if (!_host.mounted || _closing) return;
       // Keep the encoded cache entry for another Save or Share. Eviction,
       // Retake and screen disposal own cleanup, as for shared files.
       _host.showSnack(_host.savedMessage);
     } catch (error, stackTrace) {
       _log.error('export', 'the picture could not be saved', error, stackTrace);
-      if (!_host.mounted) return;
+      if (!_host.mounted || _closing) return;
       _host.showSnack(_host.saveFailedMessage);
     } finally {
-      if (_host.mounted) {
-        _busy = false;
-        _host.notify();
-        // Settings can change while the platform is reading this file. Defer
-        // recomposition (and eviction) until that operation has returned.
-        if (!_closing && _requestedKey != _key()) _compose();
+      _endPlatformWork();
+    }
+  }
+
+  /// Saves every burst frame with the current export options, one at a time.
+  Future<void> saveAll({
+    Future<void>? burstThumbnails,
+    required String Function(int saved, int failed) message,
+  }) async {
+    final frames = burst;
+    final selectedFile = _file;
+    if (frames == null || !ready || selectedFile == null) return;
+    final keys = [for (final frame in frames) _key(frame: frame)];
+    final retry = _burstRetry;
+    final attempts = retry != null && listEquals(retry.keys, keys)
+        ? retry.failed
+        : Iterable<int>.generate(keys.length);
+    final pipeline =
+        _photoExporter ?? PhotoExporter(export: _export, log: _log);
+    _savingBurst = true;
+    _beginPlatformWork();
+    final failed = <int>{};
+    try {
+      await _sourceWork;
+      await _comparisonWork;
+      await _thumbnails.drained;
+      await burstThumbnails;
+      for (final index in attempts) {
+        final key = keys[index];
+        final frame = key.capture;
+        File? temporary;
+        try {
+          if (identical(frame, _result)) {
+            await _export.saveToGallery(selectedFile);
+            continue;
+          }
+          final photo = await pipeline.process(
+            source: frame.source!,
+            render: _renderFor(key.styleId, frame),
+            quality: key.quality,
+            format: key.format,
+            watermark: key.watermark,
+            layout: key.layout,
+            values: _valuesFor(key, key.readingsMode),
+            fileType: key.fileType,
+            retainedImageBytes:
+                _cache.imageBytes +
+                _comparison.retainedBytes +
+                _thumbnails.retainedBytes,
+          );
+          temporary = photo.file;
+          photo.image.dispose();
+          await _export.saveToGallery(temporary);
+        } on ExportCancelled {
+          return;
+        } catch (error, stackTrace) {
+          failed.add(index);
+          _log.error(
+            'export',
+            'a burst frame could not be saved',
+            error,
+            stackTrace,
+          );
+        } finally {
+          deleteResultFile(temporary);
+        }
       }
+      if (_host.mounted && !_closing) {
+        _burstRetry = failed.isEmpty ? null : (keys: keys, failed: failed);
+        _host.showSnack(message(frames.length - failed.length, failed.length));
+      }
+    } finally {
+      _savingBurst = false;
+      _endPlatformWork();
     }
   }
 
@@ -562,11 +685,10 @@ class ResultExportController {
   Future<void> share() async {
     final file = _file;
     if (!ready || file == null) return;
-    _busy = true;
-    _host.notify();
+    _beginPlatformWork();
     try {
       final shared = await _export.share(file, origin: _host.shareOrigin);
-      if (!_host.mounted) return;
+      if (!_host.mounted || _closing) return;
       // The working file is NOT deleted here: `share_plus` on Android
       // returns when the chooser is dismissed, not when the receiving
       // app has read the bytes, so a delete in this same tick removes
@@ -583,17 +705,28 @@ class ResultExportController {
         error,
         stackTrace,
       );
-      if (!_host.mounted) return;
+      if (!_host.mounted || _closing) return;
       _host.showSnack(_host.shareFailedMessage);
     } finally {
-      if (_host.mounted) {
-        _busy = false;
-        _host.notify();
-        // Settings can change while the platform is reading this file. Defer
-        // recomposition (and eviction) until that operation has returned.
-        if (!_closing && _requestedKey != _key()) _compose();
-      }
+      _endPlatformWork();
     }
+  }
+
+  void _beginPlatformWork() {
+    _platformWork = Completer<void>();
+    _busy = true;
+    _host.notify();
+  }
+
+  void _endPlatformWork() {
+    _platformWork!.complete();
+    _platformWork = null;
+    _busy = false;
+    if (!_host.mounted || _closing) return;
+    _host.notify();
+    // The gallery or share sheet has finished reading the current file.
+    if (_requestedKey != _key()) _compose();
+    _thumbnails.kick();
   }
 
   /// The renderer of the full-size picture in the style [styleId].
@@ -674,7 +807,7 @@ class ResultExportController {
   ///
   /// Returns false when the screen was already closing.
   bool closeForRetake() {
-    if (_closing) return false;
+    if (_closing || _busy) return false;
     _closing = true;
     _requests++;
     // The route may still paint its reverse transition. Detach a bounded copy

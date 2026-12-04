@@ -536,6 +536,72 @@ abstract class AppLocalizations {
   /// **'Save'**
   String get resultSave;
 
+  /// Button to save the photos in a burst
+  ///
+  /// In en, this message translates to:
+  /// **'Save all'**
+  String get burstSaveAll;
+
+  /// Accessibility action for taking a burst
+  ///
+  /// In en, this message translates to:
+  /// **'Burst'**
+  String get burstAction;
+
+  /// Accessibility label for a photo in the burst selector
+  ///
+  /// In en, this message translates to:
+  /// **'Photo {index} of {total}'**
+  String burstFrameLabel(int index, int total);
+
+  /// Heading of the photo selector of a burst, above the thumbnails
+  ///
+  /// In en, this message translates to:
+  /// **'Burst'**
+  String get burstFramesLabel;
+
+  /// Status line while a burst is being taken
+  ///
+  /// In en, this message translates to:
+  /// **'Taking a burst…'**
+  String get burstTaking;
+
+  /// Status line while a burst is being taken, with the photo being taken
+  ///
+  /// In en, this message translates to:
+  /// **'Taking photo {shot} of {total}…'**
+  String burstTakingCount(int shot, int total);
+
+  /// Label of the Save all button while the photos of a burst are being saved
+  ///
+  /// In en, this message translates to:
+  /// **'Saving…'**
+  String get burstSaving;
+
+  /// Quiet tip above the shutter, while the first-run tip is on, that explains the burst
+  ///
+  /// In en, this message translates to:
+  /// **'Hold the shutter for a burst of {count}.'**
+  String burstHint(int count);
+
+  /// No description provided for @burstCaptureIncomplete.
+  ///
+  /// In en, this message translates to:
+  /// **'Some photos could not be taken.'**
+  String get burstCaptureIncomplete;
+
+  /// Confirmation that all burst photos were saved
+  ///
+  /// In en, this message translates to:
+  /// **'{saved, plural, one{1 photo saved.} other{{saved} photos saved.}}'**
+  String burstSaved(int saved);
+
+  /// Counts after an incomplete burst save, and how to retry
+  ///
+  /// In en, this message translates to:
+  /// **'{saved} of {total} saved. Tap Save all to retry the rest.'**
+  String burstSaveFailed(int saved, int total);
+
   /// Button that shares the photo.
   ///
   /// In en, this message translates to:
@@ -824,6 +890,36 @@ abstract class AppLocalizations {
   /// **'Extreme'**
   String get intensityExtreme;
 
+  /// No description provided for @sensorResponseTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Sensor response'**
+  String get sensorResponseTitle;
+
+  /// No description provided for @sensorResponseSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'How fast the effect follows the room. It does not change how strong the effect is.'**
+  String get sensorResponseSubtitle;
+
+  /// No description provided for @sensorResponseFast.
+  ///
+  /// In en, this message translates to:
+  /// **'Fast'**
+  String get sensorResponseFast;
+
+  /// No description provided for @sensorResponseNormal.
+  ///
+  /// In en, this message translates to:
+  /// **'Normal'**
+  String get sensorResponseNormal;
+
+  /// No description provided for @sensorResponseSlow.
+  ///
+  /// In en, this message translates to:
+  /// **'Slow'**
+  String get sensorResponseSlow;
+
   /// Semantics label of the button that opens the sheet of the styles.
   ///
   /// In en, this message translates to:
@@ -920,11 +1016,35 @@ abstract class AppLocalizations {
   /// **'Heat-camera colours and contours'**
   String get styleDescThermal;
 
+  /// One-line description of the Chladni style.
+  ///
+  /// In en, this message translates to:
+  /// **'Sand settles along the lines of a vibrating plate'**
+  String get styleDescChladni;
+
+  /// One-line description of the Bleed style.
+  ///
+  /// In en, this message translates to:
+  /// **'Ink and colour run outwards from every edge'**
+  String get styleDescBleed;
+
   /// One-line description of the Prism style.
   ///
   /// In en, this message translates to:
   /// **'Flowing warp that splits colours'**
   String get styleDescPrism;
+
+  /// One-line description of the Mosaic style.
+  ///
+  /// In en, this message translates to:
+  /// **'The photo rebuilt from glass tiles'**
+  String get styleDescMosaic;
+
+  /// One-line description of the Kaleido style.
+  ///
+  /// In en, this message translates to:
+  /// **'Mirrored wedges folding into a mandala'**
+  String get styleDescKaleido;
 
   /// Hint that explains the layout with the picture alone.
   ///

@@ -221,14 +221,11 @@ void main() {
       'thermal',
       'prism',
     }.contains(style.id);
-    final signatureRecipe = const {
-      'static',
-      'tape',
-      'prism',
-      'phosphor',
-      'ripple',
-      'thermal',
-    }.contains(style.id);
+    // Every shipped recipe consumes the capture fingerprint; placeholders
+    // still pass the declaration through untouched, except a hidden style whose
+    // finished recipe is kept for a later release.
+    final signatureRecipe =
+        !style.isPlaceholder || const {'kaleido'}.contains(style.id);
     final contract = legacy
         ? 'preserve legacy pixels with neutral signature inputs'
         : 'render reproducibly';
@@ -340,10 +337,21 @@ void main() {
       'prism',
       'kaleido',
     ]);
+    // Placeholders are never selectable, whatever their number; the styles
+    // finished for 1.2.0 are selectable and Kaleido stays hidden.
+    for (final style in kRegisteredStyles.where((s) => s.isPlaceholder)) {
+      expect(kStyles.map((s) => s.id), isNot(contains(style.id)));
+    }
+    for (final id in const ['mosaic', 'chladni', 'bleed']) {
+      expect(kStyles.map((style) => style.id), contains(id));
+    }
     expect(
-      kRegisteredStyles.where((style) => style.isPlaceholder),
-      hasLength(6),
+      kRegisteredStyles
+          .singleWhere((style) => style.id == 'kaleido')
+          .isPlaceholder,
+      isTrue,
     );
+    expect(kStyles.where((style) => style.isPlaceholder), isEmpty);
     expect(
       kRegisteredStyles.map((style) => style.family.index),
       orderedEquals(

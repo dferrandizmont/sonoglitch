@@ -142,7 +142,13 @@ void main() {
           expect(
             fractions.corrupted,
             lessThanOrEqualTo(
-              const {'phosphor', 'ripple', 'thermal'}.contains(style.id)
+              const {
+                    'phosphor',
+                    'ripple',
+                    'thermal',
+                    'kaleido',
+                    'mosaic',
+                  }.contains(style.id)
                   ? 0.20
                   : 0.25,
             ),

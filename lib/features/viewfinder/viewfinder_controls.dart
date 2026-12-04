@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 
@@ -268,9 +269,28 @@ class ViewfinderStatusSlot extends StatelessWidget {
     required this.capturing,
     required this.armed,
     this.error,
+    this.burst = false,
+    this.burstShot = 0,
+    this.burstTotal = 4,
+    this.dismissible = false,
+    this.hint,
   });
   final bool capturing;
   final bool armed;
+
+  /// Whether the photo being taken is a burst.
+  final bool burst;
+
+  /// The photo of the burst being taken, and how many there are.
+  final int burstShot;
+  final int burstTotal;
+
+  /// Whether the tip, when it is the line shown, can be dismissed: it then
+  /// carries a close mark. The screen owns the target and its semantics.
+  final bool dismissible;
+
+  /// A quiet tip for when nothing else is said; it is not announced.
+  final String? hint;
   final String? error;
 
   @override
@@ -279,10 +299,15 @@ class ViewfinderStatusSlot extends StatelessWidget {
     final label =
         error ??
         (capturing
-            ? l10n.viewfinderCapturing
+            ? (burst
+                  ? (burstShot > 0
+                        ? l10n.burstTakingCount(burstShot, burstTotal)
+                        : l10n.burstTaking)
+                  : l10n.viewfinderCapturing)
             : armed
             ? l10n.viewfinderMomentArmed
-            : null);
+            : hint);
+    final tip = error == null && !capturing && !armed && hint != null;
     return SizedBox(
       key: const ValueKey('vf-status'),
       height: AppTheme.statusSlotHeight,
@@ -291,7 +316,7 @@ class ViewfinderStatusSlot extends StatelessWidget {
           ? null
           : Center(
               child: Semantics(
-                liveRegion: true,
+                liveRegion: !tip,
                 sortKey: ViewfinderOrder.status,
                 child: Container(
                   key: const ValueKey('vf-status-tag'),
@@ -306,14 +331,21 @@ class ViewfinderStatusSlot extends StatelessWidget {
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      _StatusLed(
-                        blinking: capturing && error == null,
-                        color: error != null
-                            ? AppTheme.danger
-                            : capturing
-                            ? AppTheme.warm
-                            : AppTheme.accent,
-                      ),
+                      if (tip)
+                        const Icon(
+                          Icons.burst_mode_outlined,
+                          size: AppTheme.buttonIconSize,
+                          color: AppTheme.accent,
+                        )
+                      else
+                        _StatusLed(
+                          blinking: capturing && error == null,
+                          color: error != null
+                              ? AppTheme.danger
+                              : capturing
+                              ? AppTheme.warm
+                              : AppTheme.accent,
+                        ),
                       const SizedBox(
                         width: AppTheme.spaceXs + AppTheme.space2xs,
                       ),
@@ -329,6 +361,16 @@ class ViewfinderStatusSlot extends StatelessWidget {
                           ),
                         ),
                       ),
+                      if (tip && dismissible) ...[
+                        const SizedBox(width: AppTheme.spaceSm),
+                        const ExcludeSemantics(
+                          child: Icon(
+                            Icons.close,
+                            size: AppTheme.legendIconSize,
+                            color: AppTheme.textSecondary,
+                          ),
+                        ),
+                      ],
                     ],
                   ),
                 ),
@@ -766,11 +808,15 @@ class ViewfinderPressTarget extends StatefulWidget {
     required this.label,
     required this.onPressed,
     required this.builder,
+    this.onLongPress,
+    this.longPressAction,
     this.enabled,
     this.circularFocus = false,
   });
   final String label;
   final VoidCallback? onPressed;
+  final VoidCallback? onLongPress;
+  final CustomSemanticsAction? longPressAction;
   final Widget Function(BuildContext context, bool pressed) builder;
   final bool? enabled;
   final bool circularFocus;
@@ -813,13 +859,24 @@ class _PressTargetState extends State<ViewfinderPressTarget> {
       enabled: widget.enabled ?? (widget.onPressed == null ? false : null),
       label: widget.label,
       onTap: widget.onPressed,
+      customSemanticsActions: switch ((
+        widget.longPressAction,
+        widget.onLongPress,
+      )) {
+        (final action?, final invoke?) => {action: invoke},
+        _ => null,
+      },
       excludeSemantics: true,
       child: Tooltip(
         message: widget.label,
+        triggerMode: widget.onLongPress == null
+            ? null
+            : TooltipTriggerMode.manual,
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
           excludeFromSemantics: true,
           onTap: widget.onPressed,
+          onLongPress: widget.onLongPress,
           onTapDown: widget.onPressed == null ? null : (_) => _setPressed(true),
           onTapUp: widget.onPressed == null ? null : (_) => _setPressed(false),
           onTapCancel: () => _setPressed(false),

@@ -34,26 +34,26 @@
   "shots_hint": "Scroll sideways",
   "screenshot_captions": {
     "01-prism-live": "Prism · live",
-    "02-thermal-live": "Thermal · live",
-    "03-ripple-live": "Ripple · live",
-    "04-result-full": "Static · effect applied",
-    "05-result-sound-strip": "Sound strip",
-    "06-result-poster": "Poster · 9:16",
-    "07-before-after": "Original · no effect",
+    "02-mosaic-live": "Mosaic · live",
+    "03-chladni-live": "Chladni · live",
+    "04-bleed-live": "Bleed · live",
+    "05-burst-live": "Burst of 4",
+    "06-result-burst": "Burst · pick a frame",
+    "07-result-sound-strip": "Sound strip",
     "08-landscape-result": "Landscape"
   },
   "screenshot_alts": {
     "01-prism-live": "Live viewfinder with the Prism style over fireworks, with the noise, light and movement meters at the top",
-    "02-thermal-live": "Live viewfinder with the Thermal style over a human tower in a square",
-    "03-ripple-live": "Live viewfinder with the Ripple style over a lighthouse, with concentric waves in the sky",
-    "04-result-full": "Photo screen of a person amid sparks with the Static style, the Portrait 4:5 crop and the Full layout, with the Retake, Share and Save buttons",
-    "05-result-sound-strip": "Photo screen with the Sound strip layout: under the photo of sparks, a band with the sound, light and movement readings",
-    "06-result-poster": "Photo of a person amid sparks with the Poster layout, the Story 9:16 crop, the Static style and the ambient readings",
-    "07-before-after": "Original photo of the person amid sparks, without the effect, in comparison mode",
-    "08-landscape-result": "Landscape photo of a coast with a hotel and a pool, with the Phosphor style, the Sound strip layout and the Original crop"
+    "02-mosaic-live": "Live viewfinder with the Mosaic style: glass tiles over a graffiti wall, with the thirds grid on",
+    "03-chladni-live": "Live viewfinder with the Chladni style: lines of sand over a lighthouse",
+    "04-bleed-live": "Live viewfinder with the Bleed style: ink and colour running from the edges of hanging umbrellas",
+    "05-burst-live": "Viewfinder during a burst: a ring around the shutter counts the photos",
+    "06-result-burst": "Result screen of a burst with the four frames to choose from and the Save all button",
+    "07-result-sound-strip": "Photo screen with the Sound strip layout: under the photo of sparks, a band with the sound, light and movement readings and the spectrum",
+    "08-landscape-result": "Landscape photo of a coast with a hotel and a pool, with the Bleed style, the Sound strip layout and the Original crop"
   },
   "features_intro": "Every style uses the three readings in its own way, and the effect stays bounded, so the subject is still recognisable.",
-  "styles_label": "The six styles",
+  "styles_label": "The nine styles",
   "styles": [
     {
       "name": "Static",
@@ -68,6 +68,10 @@
       "text": "Old CRT screen with green trails"
     },
     {
+      "name": "Chladni",
+      "text": "Sand settles along the lines of a vibrating plate"
+    },
+    {
       "name": "Ripple",
       "text": "Sound spreads like waves on water"
     },
@@ -76,22 +80,30 @@
       "text": "Heat-camera colours and contours"
     },
     {
+      "name": "Bleed",
+      "text": "Ink and colour run outwards from every edge"
+    },
+    {
+      "name": "Mosaic",
+      "text": "The photo rebuilt from glass tiles"
+    },
+    {
       "name": "Prism",
       "text": "Flowing warp that splits colours"
     }
   ],
   "feature_titles": [
-    "Six styles",
+    "Nine styles",
     "Live viewfinder",
-    "Auto shot",
+    "Auto shot and burst",
     "Three layouts",
     "Four crops",
     "Quality and format"
   ],
   "features": [
-    "Static, Tape, Phosphor, Ripple, Thermal and Prism each turn the noise, the light and the movement into a different kind of glitch.",
+    "Static, Tape, Phosphor, Chladni, Ripple, Thermal, Bleed, Mosaic and Prism each turn the noise, the light and the movement into a different kind of glitch.",
     "The effect is already on the picture. Swipe or use the style button to change style; the style sheet also offers Random and Match this place, which picks a style for the ambience and tells you why.",
-    "The camera takes the photo by itself when the sound crosses a threshold after a quiet second, or when the scene jumps.",
+    "The camera takes the photo by itself when the sound crosses a threshold after a quiet second, or when the scene jumps. Hold the shutter for a burst of four photos and pick one or save all.",
     "Full is just the photo, Sound strip adds a band with the sound, light and movement, and Poster is a framed print with the style and readings.",
     "Original, Square 1:1, Portrait 4:5 and Story 9:16.",
     "Save or share your photos as PNG or JPEG. Choose Standard, High or Maximum quality, and press and hold the photo to compare it with the original."
@@ -183,9 +195,18 @@
   "issue_link": "Open an issue on GitHub",
   "licence_text": "Apache-2.0 license",
   "sensor_values": [
-    { "value": "82", "unit": "dB" },
-    { "value": "420", "unit": "lx" },
-    { "value": "0.70", "unit": "m/s²" }
+    {
+      "value": "82",
+      "unit": "dB"
+    },
+    {
+      "value": "420",
+      "unit": "lx"
+    },
+    {
+      "value": "0.70",
+      "unit": "m/s²"
+    }
   ],
   "privacy_date": "2026-12-03"
 }

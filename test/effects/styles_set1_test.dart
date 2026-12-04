@@ -9,7 +9,7 @@ import 'package:sonoglitch/effects/style_definition.dart';
 
 import 'effect_renderer_test.dart' show difference, pixels, testImage;
 
-const _ids = ['datamosh', 'chladni', 'risograph'];
+const _ids = ['datamosh', 'risograph'];
 final _styles = _ids.map(
   (id) => kRegisteredStyles.singleWhere((style) => style.id == id),
 );

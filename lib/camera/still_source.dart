@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
@@ -50,8 +51,7 @@ class EncodedStill implements StillSource {
         bytes,
         swap ? descriptor.height : descriptor.width,
         swap ? descriptor.width : descriptor.height,
-        (data, width, height) =>
-            decode(data, swap ? height : width, swap ? width : height),
+        _decodeWithAxes(decode, swap),
         maxDecodePixels,
       );
     } finally {
@@ -60,7 +60,37 @@ class EncodedStill implements StillSource {
     }
   }
 
+  static Future<ui.Image> Function(Uint8List, int, int) _decodeWithAxes(
+    Future<ui.Image> Function(Uint8List, int, int) decode,
+    bool swap,
+  ) =>
+      (data, width, height) =>
+          decode(data, swap ? height : width, swap ? width : height);
+
   @override
   Future<ui.Image> decode(int width, int height) =>
       _decode(bytes, width, height);
+}
+
+/// Reuses a camera original's measured dimensions and decode transform while
+/// loading its compressed data only for the duration of a decode.
+class FileStill implements StillSource {
+  FileStill(this.file, EncodedStill metadata)
+    : width = metadata.width,
+      height = metadata.height,
+      compressedBytes = metadata.compressedBytes,
+      _decode = metadata._decode;
+
+  final File file;
+  @override
+  final int width;
+  @override
+  final int height;
+  @override
+  final int compressedBytes;
+  final Future<ui.Image> Function(Uint8List, int, int) _decode;
+
+  @override
+  Future<ui.Image> decode(int width, int height) async =>
+      _decode(await file.readAsBytes(), width, height);
 }

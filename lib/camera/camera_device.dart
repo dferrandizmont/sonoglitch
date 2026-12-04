@@ -12,7 +12,7 @@ import 'raw_frame.dart';
 ///
 /// It is an interface so the tests can use a camera that does not touch the
 /// hardware, and so the types of the plugin stay inside this file.
-abstract interface class CameraDevice {
+abstract interface class CameraDevice implements StillCameraDevice {
   /// Whether the stream of pictures is running.
   bool get isStreamingImages;
 
@@ -21,9 +21,6 @@ abstract interface class CameraDevice {
 
   /// The orientation of the device when the camera was opened.
   DeviceOrientation get deviceOrientation;
-
-  /// Opens the camera.
-  Future<void> initialize();
 
   /// Starts the stream of pictures and calls [onFrame] with every frame.
   Future<void> startImageStream(void Function(RawFrame frame) onFrame);
@@ -35,28 +32,23 @@ abstract interface class CameraDevice {
   Future<void> pausePreview();
   Future<void> resumePreview();
 
-  /// Takes a picture and returns the path of the file it was written to.
-  Future<String> takePicture();
-
   /// Whether the camera may have a torch that [setTorch] can light.
   bool get supportsTorch;
-
-  /// The zoom factors the camera accepts.
-  Future<ZoomRange> zoomRange();
-
-  /// Zooms the preview, the stream and the pictures to [zoom].
-  Future<void> setZoomLevel(double zoom);
-
-  /// Lights or turns off the torch. It throws when the camera has none.
-  Future<void> setTorch(bool on);
 
   /// The failures that the open camera reports by itself, after it opened.
   ///
   /// A device that is unplugged, taken by another app or that crashes tells
   /// it here, not through a call that was waiting for an answer.
   Stream<String> get errors;
+}
 
-  /// Closes the camera and releases every resource.
+/// The camera operations needed to take a still.
+abstract interface class StillCameraDevice {
+  Future<void> initialize();
+  Future<String> takePicture();
+  Future<ZoomRange> zoomRange();
+  Future<void> setZoomLevel(double zoom);
+  Future<void> setTorch(bool on);
   Future<void> dispose();
 }
 

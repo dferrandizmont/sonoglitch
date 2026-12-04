@@ -145,6 +145,8 @@ void main() {
       'styleDescPhosphor',
       'styleDescRipple',
       'styleDescThermal',
+      'styleDescChladni',
+      'styleDescBleed',
       'styleDescPrism',
       'resultLayoutHintFull',
       'resultLayoutHintSoundStrip',

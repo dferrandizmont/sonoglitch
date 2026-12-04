@@ -278,6 +278,62 @@ class AppLocalizationsEs extends AppLocalizations {
   String get resultSave => 'Guardar';
 
   @override
+  String get burstSaveAll => 'Guardar todas';
+
+  @override
+  String get burstAction => 'Ráfaga';
+
+  @override
+  String burstFrameLabel(int index, int total) {
+    return 'Foto $index de $total';
+  }
+
+  @override
+  String get burstFramesLabel => 'Ráfaga';
+
+  @override
+  String get burstTaking => 'Haciendo una ráfaga…';
+
+  @override
+  String burstTakingCount(int shot, int total) {
+    return 'Haciendo la foto $shot de $total…';
+  }
+
+  @override
+  String get burstSaving => 'Guardando…';
+
+  @override
+  String burstHint(int count) {
+    return 'Mantén el disparador para una ráfaga de $count.';
+  }
+
+  @override
+  String get burstCaptureIncomplete =>
+      'No se han podido hacer todas las fotos.';
+
+  @override
+  String burstSaved(int saved) {
+    String _temp0 = intl.Intl.pluralLogic(
+      saved,
+      locale: localeName,
+      other: '$saved fotos guardadas.',
+      one: '1 foto guardada.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String burstSaveFailed(int saved, int total) {
+    String _temp0 = intl.Intl.pluralLogic(
+      saved,
+      locale: localeName,
+      other: 'Se guardaron $saved de $total',
+      one: 'Se guardó $saved de $total',
+    );
+    return '$_temp0. Toca Guardar todas para reintentar las demás.';
+  }
+
+  @override
   String get resultShare => 'Compartir';
 
   @override
@@ -438,6 +494,22 @@ class AppLocalizationsEs extends AppLocalizations {
   String get intensityExtreme => 'Extrema';
 
   @override
+  String get sensorResponseTitle => 'Respuesta de los sensores';
+
+  @override
+  String get sensorResponseSubtitle =>
+      'Con qué rapidez el efecto sigue lo que pasa a tu alrededor. No cambia la fuerza del efecto.';
+
+  @override
+  String get sensorResponseFast => 'Rápida';
+
+  @override
+  String get sensorResponseNormal => 'Normal';
+
+  @override
+  String get sensorResponseSlow => 'Lenta';
+
+  @override
   String viewfinderStyleButton(String name) {
     return 'Estilo: $name. Toca para elegir';
   }
@@ -492,7 +564,21 @@ class AppLocalizationsEs extends AppLocalizations {
   String get styleDescThermal => 'Colores y curvas de cámara térmica';
 
   @override
+  String get styleDescChladni =>
+      'La arena dibuja las líneas de una placa que vibra';
+
+  @override
+  String get styleDescBleed =>
+      'La tinta y el color se escurren desde los bordes';
+
+  @override
   String get styleDescPrism => 'Deformación fluida que separa colores';
+
+  @override
+  String get styleDescMosaic => 'La foto rehecha con teselas de cristal';
+
+  @override
+  String get styleDescKaleido => 'Cuñas de espejo que forman un mandala';
 
   @override
   String get resultLayoutHintFull => 'Solo la foto.';

@@ -37,10 +37,11 @@ Future<void> pumpSheet(
   double textScale = 1,
   Locale? locale,
   bool reducedMotion = false,
-  Size screen = const Size(400, 900),
+  Size? screen,
 }) async {
   // The sheet may use the 70% of the screen, so the screen is made big
-  // enough to show the whole list of the styles.
+  // enough to show the whole list of the styles, however many there are.
+  screen ??= Size(400, 200.0 + 100 * styles.styles.length);
   tester.view.physicalSize = screen * tester.view.devicePixelRatio;
   addTearDown(tester.view.reset);
   await tester.pumpWidget(

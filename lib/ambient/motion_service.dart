@@ -8,6 +8,7 @@ import '../camera/capture_orientation.dart';
 import 'ambient_config.dart';
 import 'motion_sensor_rate.dart';
 import 'scene_motion.dart';
+import 'sensor_response.dart';
 import 'clock.dart';
 import 'context_sensors.dart' show SensorVector;
 import 'smoothed_value.dart';
@@ -83,7 +84,12 @@ class MotionService {
            SmoothedValue(
              attack: AmbientConfig.motionDirectionAttack,
              release: AmbientConfig.motionDirectionRelease,
-           );
+           ),
+       _rateMagnitude = SmoothedValue(
+         initialValue: magnitudeSmoother?.value ?? 0,
+         attack: magnitudeSmoother?.attack ?? AmbientConfig.motionAttack,
+         release: magnitudeSmoother?.release ?? AmbientConfig.motionRelease,
+       );
 
   /// The source of the raw acceleration samples.
   ///
@@ -121,6 +127,25 @@ class MotionService {
   final SmoothedValue _scene = SmoothedValue(
     attack: AmbientConfig.sceneAttack,
     release: AmbientConfig.sceneRelease,
+  );
+
+  /// The scene movement that drives the effect.
+  ///
+  /// It is fed like [_scene], but it follows the sensor response. [_scene]
+  /// keeps its own time because the moment mode reads it to tell a jump from
+  /// a sway.
+  final SmoothedValue _sceneVisual = SmoothedValue(
+    attack: AmbientConfig.sceneAttack,
+    release: AmbientConfig.sceneRelease,
+  );
+  double _timeScale = 1;
+
+  /// The magnitude and the gyroscope with the time constants of before the
+  /// sensor response existed, for the rate of the sensors.
+  final SmoothedValue _rateMagnitude;
+  final SmoothedValue _rateGyro = SmoothedValue(
+    attack: AmbientConfig.motionAttack,
+    release: AmbientConfig.motionRelease,
   );
   StreamSubscription<AccelSample>? _gyroSubscription;
   StreamSubscription<AccelSample>? _gravitySubscription;
@@ -161,25 +186,108 @@ class MotionService {
     _mirrored = mirrored;
     resetScene();
     _gyro.reset(0);
+    _rateGyro.reset(0);
     _lastGyroMicros = null;
     _lastDirectionMicros = null;
     _gyroX = _gyroY = _fusedX = _fusedY = 0;
   }
 
+  /// Sets how fast the movement follows the place.
+  ///
+  /// The magnitude, the gyroscope, the direction and the scene movement that
+  /// drive the effect change their time constants. [sceneLevel], which the
+  /// moment mode reads, does not.
+  void setResponse(SensorResponse response) {
+    if (response.timeScale == _timeScale) return;
+    // The new rate applies from now on: the stale decay that already ran
+    // keeps the rate it ran with, so the level does not jump.
+    final now = clock();
+    _steps.add((at: now, warp: _warp(now), scale: response.timeScale));
+    _pruneSteps(now);
+    if (_steps.length > _maxSteps) {
+      // Only reached with more changes than a person can make while a level
+      // decays. The time before the oldest step that is kept is taken at the
+      // fastest scale, which can only lower a decaying level, never raise it.
+      _beforeScale = SensorResponse.fast.timeScale;
+      _steps.removeAt(0);
+    }
+    _timeScale = response.timeScale;
+    magnitude.timeScale = _timeScale;
+    directionX.timeScale = _timeScale;
+    directionY.timeScale = _timeScale;
+    _gyro.timeScale = _timeScale;
+    _sceneVisual.timeScale = _timeScale;
+  }
+
   double get accelLevel => magnitude.value;
-  double get gyroLevel => _fresh(_gyro.value, _lastGyroMicros);
+  double get gyroLevel => _fresh(_gyro.value, _lastGyroMicros, scaled: true);
   double get sceneLevel => _fresh(_scene.value, _lastSceneMicros);
 
-  double _fresh(double value, int? last) {
+  /// The scene movement as the effect sees it.
+  double get _visualSceneLevel =>
+      _fresh(_sceneVisual.value, _lastSceneMicros, scaled: true);
+
+  /// The movement levels that decide how often the sensors are read.
+  ///
+  /// They never follow the sensor response: the hardware is read at the same
+  /// moments whatever the response is, so the samples the app receives are
+  /// the same.
+  double get _rateLevel =>
+      math.max(_rateMagnitude.value, _fresh(_rateGyro.value, _lastGyroMicros));
+
+  /// The changes of the response: when it changed, how much response time
+  /// had passed by then and the scale it took. Empty while it never changed.
+  final List<({int at, double warp, double scale})> _steps = [];
+  static const int _maxSteps = 1024;
+
+  /// Drops the steps that no level that is still decaying can need.
+  ///
+  /// A level needs the response from the moment its decay started, so the
+  /// steps before the one in force at that moment are gone.
+  void _pruneSteps(int now) {
+    var oldest = now;
+    for (final last in [_lastGyroMicros, _lastSceneMicros]) {
+      if (last == null) continue;
+      oldest = math.min(
+        oldest,
+        last + AmbientConfig.motionStaleAfter.inMicroseconds,
+      );
+    }
+    while (_steps.length >= 2 && _steps[1].at <= oldest) {
+      _steps.removeAt(0);
+    }
+  }
+
+  /// The time of the response at [micros]: the real time divided by the
+  /// scale in force, added up over the changes.
+  double _warp(int micros) {
+    for (var i = _steps.length - 1; i >= 0; i--) {
+      final step = _steps[i];
+      if (micros >= step.at) {
+        return step.warp + (micros - step.at) / step.scale;
+      }
+    }
+    if (_steps.isEmpty) return micros.toDouble();
+    final first = _steps.first;
+    return first.warp - (first.at - micros) / _beforeScale;
+  }
+
+  /// The scale in force before the oldest step that is kept.
+  double _beforeScale = 1;
+
+  double _fresh(double value, int? last, {bool scaled = false}) {
     if (last == null) return 0;
-    final age = clock() - last - AmbientConfig.motionStaleAfter.inMicroseconds;
-    return age <= 0
-        ? value
-        : value * math.exp(-age / AmbientConfig.motionRelease.inMicroseconds);
+    final now = clock();
+    final start = last + AmbientConfig.motionStaleAfter.inMicroseconds;
+    final age = now - start;
+    if (age <= 0) return value;
+    final release = AmbientConfig.motionRelease.inMicroseconds;
+    if (!scaled || _steps.isEmpty) return value * math.exp(-age / release);
+    return value * math.exp(-(_warp(now) - _warp(start)) / release);
   }
 
   (double, double) get _targetDirection {
-    final sceneValue = sceneLevel;
+    final sceneValue = _visualSceneLevel;
     final gyroValue = gyroLevel;
     final accelValue = AmbientConfig.accelWeight * accelLevel;
     if (sceneValue > 0 && sceneValue >= math.max(gyroValue, accelValue)) {
@@ -207,9 +315,10 @@ class MotionService {
       _fusedY = target.$2;
     } else {
       final dt = math.max(0, now - _lastDirectionMicros!);
-      final alpha =
-          1 -
-          math.exp(-dt / AmbientConfig.motionDirectionAttack.inMicroseconds);
+      final tau = _timeScale == 1
+          ? AmbientConfig.motionDirectionAttack.inMicroseconds
+          : AmbientConfig.motionDirectionAttack.inMicroseconds * _timeScale;
+      final alpha = 1 - math.exp(-dt / tau);
       // Do not renormalize: opposing directions fade through zero rather
       // than causing a sudden 180-degree trail reversal.
       _fusedX += alpha * (target.$1 - _fusedX);
@@ -222,6 +331,7 @@ class MotionService {
   void resetScene() {
     scene.reset();
     _scene.reset(0);
+    _sceneVisual.reset(0);
     _lastSceneMicros = null;
   }
 
@@ -242,6 +352,7 @@ class MotionService {
         : Duration(microseconds: now - _lastSceneMicros!);
     _lastSceneMicros = now;
     _scene.update(scene.level, elapsed);
+    _sceneVisual.update(scene.level, elapsed);
     _smoothDirection();
   }
 
@@ -257,6 +368,7 @@ class MotionService {
     _signatureGyro.update([sample.x, sample.y, sample.z], now);
     rawGyro = sample.magnitude;
     _gyro.update(mapGyroscope(sample.magnitude), elapsed);
+    _rateGyro.update(mapGyroscope(sample.magnitude), elapsed);
     // Roll has no global translation; use its tangent at the top of the
     // image as a representative direction when it dominates yaw.
     final horizontal = sample.y.abs() >= sample.z.abs()
@@ -336,7 +448,7 @@ class MotionService {
 
   /// The normalised movement, 0..1.
   double get level => math.max(
-    sceneLevel,
+    _visualSceneLevel,
     math.max(gyroLevel, AmbientConfig.accelWeight * accelLevel),
   );
 
@@ -442,6 +554,7 @@ class MotionService {
       _lifecyclePending = false;
     });
     _gyro.reset(0);
+    _rateGyro.reset(0);
     _lastGyroMicros = null;
     rawGyro = null;
     _lastGravityMicros = null;
@@ -480,8 +593,7 @@ class MotionService {
       // were given.
       return;
     }
-    final level = math.max(accelLevel, gyroLevel);
-    final period = _sensorRate.observe(level, clock());
+    final period = _sensorRate.observe(_rateLevel, clock());
     if (period == _samplingPeriod) return;
     _samplingPeriod = period;
     // The switch is serialised inside: the old subscriptions are cancelled
@@ -543,6 +655,7 @@ class MotionService {
   void _onGyroError(Object error, StackTrace stackTrace) {
     _signatureGyro.clear();
     _gyro.reset(0);
+    _rateGyro.reset(0);
     rawGyro = null;
     _lastGyroMicros = null;
   }
@@ -583,6 +696,7 @@ class MotionService {
     _signatureAccel.update([sample.x, sample.y, sample.z], now);
     _rawAccel = rawMagnitude;
     magnitude.update(mapAcceleration(rawMagnitude), elapsed);
+    _rateMagnitude.update(mapAcceleration(rawMagnitude), elapsed);
 
     // The accelerometer axes follow the device: x to the right, y to the top
     // of the phone and z out of the screen. The app is locked to portrait, so

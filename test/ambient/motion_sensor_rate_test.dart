@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:sonoglitch/ambient/ambient_config.dart';
 import 'package:sonoglitch/ambient/motion_sensor_rate.dart';
 import 'package:sonoglitch/ambient/motion_service.dart';
+import 'package:sonoglitch/ambient/sensor_response.dart';
 
 /// A clock the test moves by hand.
 class FakeClock {
@@ -451,6 +452,74 @@ void main() {
       );
       expect(fixed.level, 0);
     });
+  });
+  group('the sensor response', () {
+    /// What the two factories were asked for after each step of a script of
+    /// stillness and of brief movements of one sensor at a time.
+    Future<List<List<List<Duration>>>> run(SensorResponse response) async {
+      final clock = FakeClock();
+      final accel = FakeSensor();
+      final gyro = FakeSensor();
+      final service = MotionService(
+        sampleFactory: accel.streamFor,
+        gyroSampleFactory: gyro.streamFor,
+        gravitySamples: const Stream<AccelSample>.empty(),
+        clock: clock.call,
+      )..setResponse(response);
+      final log = <List<List<Duration>>>[];
+      void note() => log.add([List.of(accel.periods), List.of(gyro.periods)]);
+      const still = AccelSample(0, 0, 0);
+      // A brief movement that a slower smoother would not notice.
+      const accelMove = AccelSample(4, 0, 0);
+      const gyroMove = AccelSample(0, 0.52, 0);
+      try {
+        service.start();
+        note();
+        await _read(clock, [
+          (accel, still),
+          (gyro, still),
+        ], forHowLong: const Duration(seconds: 4));
+        note();
+        // Only the accelerometer moves, for one reading.
+        await _read(clock, [
+          (accel, accelMove),
+          (gyro, still),
+        ], forHowLong: const Duration(milliseconds: 100));
+        note();
+        await _read(clock, [
+          (accel, still),
+          (gyro, still),
+        ], forHowLong: const Duration(seconds: 4));
+        note();
+        // Only the gyroscope moves, for one reading.
+        await _read(clock, [
+          (accel, still),
+          (gyro, gyroMove),
+        ], forHowLong: const Duration(milliseconds: 100));
+        note();
+      } finally {
+        service.stop();
+        await accel.close();
+        await gyro.close();
+      }
+      return log;
+    }
+
+    test(
+      'both sensors change rate at the same readings whatever it is',
+      () async {
+        final normal = await run(SensorResponse.normal);
+        expect(await run(SensorResponse.fast), normal);
+        expect(await run(SensorResponse.slow), normal);
+        const active = AmbientConfig.motionSensorPeriod;
+        const quiet = AmbientConfig.motionSensorQuietPeriod;
+        // The accelerometer and the gyroscope were both asked for the active,
+        // the quiet and the active rate again, twice: the wakeups by one
+        // sensor alone are enough to change the rate of both.
+        expect(normal.last[0], [active, quiet, active, quiet, active]);
+        expect(normal.last[1], [active, quiet, active, quiet, active]);
+      },
+    );
   });
 }
 

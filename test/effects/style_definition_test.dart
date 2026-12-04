@@ -32,15 +32,46 @@ void main() {
   });
 
   test('only implemented styles are selectable', () {
-    expect(kStyles.map((style) => style.id), [
+    final ids = kStyles.map((style) => style.id).toList();
+    // The six styles of 1.1 stay, in this order; Mosaic, Chladni and Bleed ship
+    // in 1.2.0.
+    for (final id in [
       'static',
       'tape',
       'phosphor',
       'ripple',
       'thermal',
       'prism',
-    ]);
+      'mosaic',
+      'chladni',
+      'bleed',
+    ]) {
+      expect(ids, contains(id));
+      expect(
+        kRegisteredStyles.singleWhere((style) => style.id == id).isPlaceholder,
+        isFalse,
+        reason: id,
+      );
+    }
+    expect(
+      ids.where(
+        {'static', 'tape', 'phosphor', 'ripple', 'thermal', 'prism'}.contains,
+      ),
+      ['static', 'tape', 'phosphor', 'ripple', 'thermal', 'prism'],
+    );
+    // Kaleido keeps its recipe in the repo but stays hidden until it is ready.
+    expect(ids, isNot(contains('kaleido')));
+    expect(
+      kRegisteredStyles
+          .singleWhere((style) => style.id == 'kaleido')
+          .isPlaceholder,
+      isTrue,
+    );
+    // Whatever the number of unfinished recipes, none of them is selectable.
     expect(kStyles.any((style) => style.isPlaceholder), isFalse);
     expect(kStyles, kRegisteredStyles.where((style) => !style.isPlaceholder));
+    for (final style in kRegisteredStyles.where((s) => s.isPlaceholder)) {
+      expect(ids, isNot(contains(style.id)));
+    }
   });
 }

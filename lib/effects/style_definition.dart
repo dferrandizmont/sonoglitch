@@ -56,7 +56,6 @@ const List<StyleDefinition> kRegisteredStyles = [
     name: 'Chladni',
     shaderAsset: 'shaders/chladni.frag',
     family: StyleFamily.physical,
-    isPlaceholder: true,
   ),
   StyleDefinition(
     id: 'ripple',
@@ -82,14 +81,12 @@ const List<StyleDefinition> kRegisteredStyles = [
     name: 'Bleed',
     shaderAsset: 'shaders/bleed.frag',
     family: StyleFamily.print,
-    isPlaceholder: true,
   ),
   StyleDefinition(
     id: 'mosaic',
     name: 'Mosaic',
     shaderAsset: 'shaders/mosaic.frag',
     family: StyleFamily.print,
-    isPlaceholder: true,
   ),
   StyleDefinition(
     id: 'prism',

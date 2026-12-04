@@ -62,9 +62,9 @@ The camera does not work in the iOS simulator, so the viewfinder and result scre
 
 ### What to capture
 
-The same nine screenshots as Android (`docs/readme/README.md` table; names in `.local/capturas/CHECKLIST.md`), in the same order: `01-prism-live`, `02-thermal-live`, `03-ripple-live`, `04-result-full`, `05-result-sound-strip`, `06-result-poster`, `07-before-after`, `08-landscape-result` and `09-settings` (optional). The interface is locked to portrait, but the photo follows the way the phone is held, so `08-landscape-result` is a portrait screen showing a photo taken with the phone horizontal.
+The same screenshots as Android (`docs/readme/README.md` table; the Google Play set is `01-prism-live`, `02-mosaic-live`, `03-chladni-live`, `04-bleed-live`, `05-burst-live`, `06-result-burst`, `07-result-sound-strip` and `10-import-photo`), in the same order, plus `08-landscape-result` and `09-settings` (optional). The interface is locked to portrait, but the photo follows the way the phone is held, so `08-landscape-result` is a portrait screen showing a photo taken with the phone horizontal.
 
-Use the same scenes and the same photo for the result screens (04 to 06), so the Android and iOS listings match. Keep the folder `.local/capturas-ios/` (ignored by git) with the same names.
+Use the same scenes and the same photo for the result screens (06 and 07), so the Android and iOS listings match. Keep the folder `.local/capturas-ios/` (ignored by git) with the same names.
 
 ### After the images exist
 

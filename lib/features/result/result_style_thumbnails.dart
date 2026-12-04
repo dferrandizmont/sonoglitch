@@ -54,6 +54,26 @@ class ResultStyleThumbnails {
   final _cache = StyleThumbnailCache();
   int _generation = 0;
   Completer<void>? _wake;
+  final _active = <Future<void>>{};
+
+  /// Waits for the thumbnail operations that have already started.
+  Future<void> get drained async => await Future.wait(_active);
+
+  Future<T?> _whenIdle<T>(int generation, Future<T> Function() work) async {
+    bool stale() => !isMounted() || isClosing() || generation != _generation;
+    while (!stale() && isBusy()) {
+      await (_wake ??= Completer<void>()).future;
+    }
+    if (stale()) return null;
+    final done = Completer<void>();
+    _active.add(done.future);
+    try {
+      return await work();
+    } finally {
+      _active.remove(done.future);
+      done.complete();
+    }
+  }
 
   /// The preview of [styleId], null while it has not been drawn.
   ui.Image? imageFor(String styleId) => _cache.get(styleId);
@@ -86,38 +106,32 @@ class ResultStyleThumbnails {
     final source = capture.source;
     if (source == null) return;
     bool stale() => !isMounted() || isClosing() || generation != _generation;
-    // The main picture goes first: wait until it has been composed.
-    Future<bool> idle() async {
-      while (isBusy()) {
-        final wake = _wake ??= Completer<void>();
-        await wake.future;
-        if (stale()) return false;
-      }
-      return !stale();
-    }
-
     ui.Image? small;
     try {
-      if (!await idle()) return;
       final longest = source.width > source.height
           ? source.width
           : source.height;
       final scale = longest > side ? side / longest : 1.0;
       final width = (source.width * scale).round().clamp(1, source.width);
       final height = (source.height * scale).round().clamp(1, source.height);
-      small = await source.decode(width, height);
-      if (stale()) return;
+      final decoded = small = await _whenIdle(
+        generation,
+        () => source.decode(width, height),
+      );
+      if (decoded == null || stale()) return;
       for (final style in resultStyleOrder(capture.styleId)) {
         if (_cache.contains(style.id)) continue;
-        if (!await idle()) return;
-        final ui.Image image;
+        final ui.Image? image;
         try {
-          image = await stills.render(
-            style,
-            small,
-            ambient: capture.ambient,
-            time: capture.time,
-            maxSide: side,
+          image = await _whenIdle(
+            generation,
+            () => stills.render(
+              style,
+              decoded,
+              ambient: capture.ambient,
+              time: capture.time,
+              maxSide: side,
+            ),
           );
         } catch (error) {
           // One style that fails leaves an empty tile, not an empty strip.
@@ -127,6 +141,7 @@ class ResultStyleThumbnails {
           );
           continue;
         }
+        if (image == null) return;
         if (stale()) {
           image.dispose();
           return;

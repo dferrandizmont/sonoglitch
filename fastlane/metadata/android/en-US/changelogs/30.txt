@@ -1,0 +1,1 @@
+New: hold the shutter for a burst of 4 photos and pick the best. Three new styles: Mosaic, Chladni and Bleed. Settings: choose how fast the effect follows the room (Sensor response).

@@ -1,3 +1,6 @@
+/// Enables long-press burst capture and its accessibility action.
+const bool kBurstEnabled = true;
+
 /// Build time constants.
 ///
 /// Everything that is baked into the binary lives here so it can be found in

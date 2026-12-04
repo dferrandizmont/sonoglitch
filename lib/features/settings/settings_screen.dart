@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../ambient/ambient_controller.dart';
+import '../../ambient/sensor_response.dart';
 import '../../ambient/signal_intensity.dart';
 import '../../app_config.dart';
 import '../../camera/camera_metrics.dart';
@@ -223,6 +224,50 @@ class SettingsScreen extends StatelessWidget {
                     },
                   ),
                   Text(l10n.settingsIntensitySubtitle),
+                ],
+              ),
+            ),
+          ),
+          ListenableBuilder(
+            listenable: settings,
+            builder: (context, _) => ListTile(
+              title: Text(l10n.sensorResponseTitle),
+              subtitle: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _DropdownField<SensorResponse>(
+                    value: settings.sensorResponse,
+                    items: [
+                      DropdownMenuItem(
+                        value: SensorResponse.fast,
+                        child: Text(
+                          l10n.sensorResponseFast,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      DropdownMenuItem(
+                        value: SensorResponse.normal,
+                        child: Text(
+                          l10n.sensorResponseNormal,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      DropdownMenuItem(
+                        value: SensorResponse.slow,
+                        child: Text(
+                          l10n.sensorResponseSlow,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ],
+                    onChanged: (value) {
+                      if (value != null) settings.setSensorResponse(value);
+                    },
+                  ),
+                  Text(l10n.sensorResponseSubtitle),
                 ],
               ),
             ),

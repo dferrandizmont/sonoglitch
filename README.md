@@ -13,9 +13,9 @@
 
 Sonoglitch is a free, open source camera app that lets the surroundings shape a
 photo. The sound level of the microphone, the light of the place and the
-movement of the scene and of the phone drive a live fragment shader: six styles
+movement of the scene and of the phone drive a live fragment shader: nine styles
 turn those three readings into digital tearing, tape noise, phosphor glow,
-ripples, heat maps or prism dispersion. Take a still, choose a crop and a
+ripples, heat maps, prism dispersion, glass tiles, vibrating sand or running ink. Take a still, choose a crop and a
 layout, then save it to the gallery or share it.
 
 **Free · No ads · No account · Works offline · Open source**
@@ -46,11 +46,11 @@ The GitHub APK and the Play app share one signature from 1.0.0 on, so either upd
 ## Screenshots
 
 <p>
-  <a href="docs/readme/en/01-prism-live.png"><img src="docs/readme/en/01-prism-live.png" width="19%" alt="Live viewfinder with the Prism style"></a>
-  <a href="docs/readme/en/02-thermal-live.png"><img src="docs/readme/en/02-thermal-live.png" width="19%" alt="Live viewfinder with the Thermal style"></a>
-  <a href="docs/readme/en/03-ripple-live.png"><img src="docs/readme/en/03-ripple-live.png" width="19%" alt="Live viewfinder with the Ripple style"></a>
-  <a href="docs/readme/en/04-result-full.png"><img src="docs/readme/en/04-result-full.png" width="19%" alt="Result screen with the Full export layout"></a>
-  <a href="docs/readme/en/05-result-sound-strip.png"><img src="docs/readme/en/05-result-sound-strip.png" width="19%" alt="Result screen with the Sound strip export layout"></a>
+  <a href="docs/readme/en/01-prism-live.png"><img src="docs/readme/en/01-prism-live.png" width="19%" alt="Live viewfinder with the Prism style over fireworks, with the torch, zoom and self-timer buttons on the side"></a>
+  <a href="docs/readme/en/02-mosaic-live.png"><img src="docs/readme/en/02-mosaic-live.png" width="19%" alt="Live viewfinder with the Mosaic style, glass tiles over a colourful graffiti wall, with the thirds grid on"></a>
+  <a href="docs/readme/en/03-chladni-live.png"><img src="docs/readme/en/03-chladni-live.png" width="19%" alt="Live viewfinder with the Chladni style, lines of sand over a lighthouse"></a>
+  <a href="docs/readme/en/04-bleed-live.png"><img src="docs/readme/en/04-bleed-live.png" width="19%" alt="Live viewfinder with the Bleed style, ink and colour running from the edges of hanging umbrellas"></a>
+  <a href="docs/readme/en/05-burst-live.png"><img src="docs/readme/en/05-burst-live.png" width="19%" alt="Viewfinder during a burst of a running dog: a ring around the shutter counts the photos, with the 3 s self-timer set"></a>
 </p>
 
 Tap a screenshot to enlarge it.
@@ -59,9 +59,11 @@ Tap a screenshot to enlarge it.
 <summary>More screenshots</summary>
 
 <p>
-  <a href="docs/readme/en/06-result-poster.png"><img src="docs/readme/en/06-result-poster.png" width="19%" alt="Result screen with the Poster export layout"></a>
-  <a href="docs/readme/en/07-before-after.png"><img src="docs/readme/en/07-before-after.png" width="19%" alt="The result screen showing the original photo, without the effect, to compare it with the processed one"></a>
-  <a href="docs/readme/en/08-landscape-result.png"><img src="docs/readme/en/08-landscape-result.png" width="19%" alt="Result of a landscape photo"></a>
+  <a href="docs/readme/en/06-result-burst.png"><img src="docs/readme/en/06-result-burst.png" width="19%" alt="Result screen of a burst of a running dog with the four frames to choose from and the Save all button"></a>
+  <a href="docs/readme/en/07-result-sound-strip.png"><img src="docs/readme/en/07-result-sound-strip.png" width="19%" alt="Result screen with the Sound strip layout: under the photo, a band with the sound, light and movement readings and the spectrum"></a>
+  <a href="docs/readme/en/08-landscape-result.png"><img src="docs/readme/en/08-landscape-result.png" width="19%" alt="Result of a landscape photo with the Bleed style and the Sound strip layout"></a>
+  <a href="docs/readme/en/09-settings.png"><img src="docs/readme/en/09-settings.png" width="19%" alt="Settings with Photo quality, Intensity and Sensor response"></a>
+  <a href="docs/readme/en/10-import-photo.png"><img src="docs/readme/en/10-import-photo.png" width="19%" alt="Import photo screen with a gallery photo, the Noise, Light and Movement sliders and the style row"></a>
 </p>
 </details>
 
@@ -72,9 +74,9 @@ motion how much the picture moves and the trails it leaves. Every style uses
 those three readings in its own way, and the effect stays bounded, so the
 subject is still recognisable.
 
-- **Six styles.** Static, Tape, Phosphor, Ripple, Thermal and Prism.
+- **Nine styles.** Static, Tape, Phosphor, Chladni, Ripple, Thermal, Bleed, Mosaic and Prism.
 - **Live viewfinder.** The effect is already on the picture; the style button or a swipe changes it. The style sheet also offers **Random** and **Match this place**, which picks a style for the ambience and tells you why.
-- **Auto shot.** The camera takes the photo when the sound crosses a threshold after a quiet second, or when the scene jumps. On Android the volume buttons can also take the photo (Settings > Volume buttons).
+- **Auto shot and burst.** The camera takes the photo when the sound crosses a threshold after a quiet second, or when the scene jumps. Hold the shutter for a burst of four photos, each with its own reading of the place, and pick one or save all. On Android the volume buttons can also take the photo (Settings > Volume buttons).
 - **Three export layouts.** The picture alone, a sound strip with the measured values, or a poster with the style name.
 - **Four crops.** The original ratio, a centred 1:1 square, a centred 4:5 portrait and a 9:16 story.
 - **Three quality tiers.** Standard (up to 2048 px on the long side), High (up to 4096 px) and Maximum (up to the native size of the sensor), subject to the size of the original and to the limits of the device.
@@ -97,6 +99,10 @@ processing is local, with no accounts, no ads, no analytics and no servers.
 [Privacy policy](https://sonoglitch.mainshai.com/privacy/) · Website: [sonoglitch.mainshai.com](https://sonoglitch.mainshai.com/) · Support: **sonoglitch@mainshai.com**.
 
 ## What's new
+
+**1.2.0** (2026-12-04): hold the shutter for a burst of four photos and pick the best or save them all; three new
+styles, Mosaic, Chladni and Bleed; a Sensor response setting that chooses how fast the effect follows the place; and on
+Android the camera screen no longer runs out of memory on slower phones.
 
 **1.1.0** (2026-12-03): a torch, pinch and 1×/2× zoom, a 3 or 10 s self-timer and an optional thirds grid on the
 camera; import a photo from your gallery and give it any style; a demo that shows the effect with no permissions; and a

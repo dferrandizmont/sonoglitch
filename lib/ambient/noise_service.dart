@@ -2,12 +2,15 @@ import 'dart:async';
 import 'dart:collection';
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart';
 import 'package:noise_meter/noise_meter.dart';
 
 import 'ambient_config.dart';
 import 'clock.dart';
-import 'smoothed_value.dart';
+import 'sensor_response.dart';
 import 'signature/signature_source.dart';
+import 'smoothed_value.dart';
+import 'spectrum_source.dart';
 
 /// Stream of raw decibel readings.
 typedef DecibelStream = Stream<double>;
@@ -47,6 +50,15 @@ class NoiseService {
              attack: AmbientConfig.timeConstant(AmbientConfig.noiseAttack),
              release: AmbientConfig.timeConstant(AmbientConfig.noiseRelease),
            ),
+       _detection = SmoothedValue(
+         initialValue: smoother?.value ?? 0,
+         attack:
+             smoother?.attack ??
+             AmbientConfig.timeConstant(AmbientConfig.noiseAttack),
+         release:
+             smoother?.release ??
+             AmbientConfig.timeConstant(AmbientConfig.noiseRelease),
+       ),
        _fast = SmoothedValue(
          attack: AmbientConfig.timeConstant(AmbientConfig.noiseFastSmoothing),
          release: AmbientConfig.timeConstant(AmbientConfig.noiseFastSmoothing),
@@ -75,6 +87,25 @@ class NoiseService {
 
   /// The smoother applied to the normalised reading.
   final SmoothedValue smoother;
+
+  /// The level of the place for the moment mode.
+  ///
+  /// It is fed like [smoother] but it keeps the time constants it had before
+  /// the sensor response existed, so Auto shot does not depend on the
+  /// response.
+  final SmoothedValue _detection;
+
+  /// The normalised loudness the moment mode reads, 0..1.
+  double get detectionLevel => _detection.value;
+
+  /// Sets how fast the level follows the place.
+  ///
+  /// Only the final smoothing of the level changes. The fast reading, the
+  /// burst and the baseline are measurements the moment mode relies on, so
+  /// they keep their time constants.
+  void setResponse(SensorResponse response) {
+    smoother.timeScale = response.timeScale;
+  }
 
   /// The clock used to measure the time between samples.
   final Clock clock;
@@ -139,7 +170,11 @@ class NoiseService {
     if (!enabled) return;
     if (_subscription != null) return;
     _lastSampleMicros = clock();
-    _subscription = decibelStream.listen(_onReading, onError: _onError);
+    _subscription = decibelStream.listen(
+      _onReading,
+      onError: _onError,
+      onDone: () => _subscription = null,
+    );
   }
 
   /// Stops listening. Calling it twice is harmless.
@@ -154,9 +189,8 @@ class NoiseService {
   void addReading(double db) => _onReading(db);
 
   void _onReading(double db) {
-    // A perfectly silent room makes `noise_meter` report -infinity (a
-    // logarithm of zero); treat it as silence instead of poisoning the
-    // smoothed value.
+    // A silent PCM interval reports -infinity (a logarithm of zero).
+    // Feed zero to the smoother and leave the learned floor alone.
     final value = db.isFinite ? db : 0.0;
     final now = clock();
     final elapsed = _elapsedSince(now);
@@ -206,6 +240,7 @@ class NoiseService {
         AmbientConfig.noiseRelativeWeight * relative;
     final target = math.max(combined, burst);
     smoother.update(target.clamp(0.0, 1.0), elapsed);
+    _detection.update(target.clamp(0.0, 1.0), elapsed);
   }
 
   void _updateFloor(double db, int now, Duration elapsed) {
@@ -299,7 +334,14 @@ class NoiseService {
   }
 }
 
-/// The default microphone source: the loudness reported by `noise_meter`.
-/// The package only exposes the level of the sound, never the samples.
-DecibelStream microphoneDecibelStream() =>
-    NoiseMeter().noise.map((reading) => reading.meanDecibel);
+/// Platform loudness source. Android shares the native spectrum recorder.
+DecibelStream microphoneDecibelStream() {
+  if (kIsWeb) return const Stream.empty();
+  return switch (defaultTargetPlatform) {
+    TargetPlatform.android => const EventChannelSpectrumSource().decibels,
+    TargetPlatform.iOS => NoiseMeter().noise.map(
+      (reading) => reading.meanDecibel,
+    ),
+    _ => const Stream.empty(),
+  };
+}

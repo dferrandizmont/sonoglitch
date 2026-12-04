@@ -89,6 +89,8 @@ class ResultStyleTile extends StatelessWidget {
     required this.selected,
     required this.image,
     required this.onTap,
+    this.placeholderIcon,
+    this.showSelectedMark = false,
   });
 
   /// The side of the preview, and the width of the tile.
@@ -99,6 +101,13 @@ class ResultStyleTile extends StatelessWidget {
   final bool selected;
   final ui.Image? image;
   final VoidCallback? onTap;
+
+  /// A quiet icon for the empty tile; the tile is blank when null.
+  final IconData? placeholderIcon;
+
+  /// Whether the selected tile also carries a check, so the state does not
+  /// rest on the colour of the border alone.
+  final bool showSelectedMark;
 
   @override
   Widget build(BuildContext context) {
@@ -138,22 +147,54 @@ class ResultStyleTile extends StatelessWidget {
                   SizedBox(
                     width: side,
                     height: side,
-                    child: image == null
-                        ? const ColoredBox(color: AppTheme.surface)
-                        : RawImage(
-                            key: ValueKey('res-style-image-$name'),
-                            image: image,
-                            fit: BoxFit.cover,
-                            filterQuality: FilterQuality.medium,
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        // The preview fades in over the empty tile, so a late
+                        // decode does not pop in.
+                        AnimatedSwitcher(
+                          duration: AppTheme.motionDuration(
+                            context,
+                            AppTheme.sheetDuration,
                           ),
+                          child: image == null
+                              ? ColoredBox(
+                                  key: const ValueKey('res-style-empty'),
+                                  color: AppTheme.surface,
+                                  child: placeholderIcon == null
+                                      ? null
+                                      : Icon(
+                                          placeholderIcon,
+                                          size: AppTheme.overlayIconSize,
+                                          color: AppTheme.textTertiary,
+                                        ),
+                                )
+                              : RawImage(
+                                  key: ValueKey('res-style-image-$name'),
+                                  image: image,
+                                  fit: BoxFit.cover,
+                                  filterQuality: FilterQuality.medium,
+                                ),
+                        ),
+                        if (showSelectedMark)
+                          Positioned(
+                            top: AppTheme.spaceXs,
+                            right: AppTheme.spaceXs,
+                            child: _SelectedMark(selected: selected),
+                          ),
+                      ],
+                    ),
                   ),
                   Padding(
                     padding: const EdgeInsets.symmetric(
                       horizontal: AppTheme.spaceXs,
                       vertical: AppTheme.spaceXs,
                     ),
-                    child: Text(
-                      name,
+                    child: AnimatedDefaultTextStyle(
+                      duration: AppTheme.motionDuration(
+                        context,
+                        AppTheme.pressDuration,
+                      ),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: AppTheme.bodySmall.copyWith(
@@ -164,10 +205,47 @@ class ResultStyleTile extends StatelessWidget {
                             ? FontWeight.w600
                             : FontWeight.w500,
                       ),
+                      child: Text(name),
                     ),
                   ),
                 ],
               ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The small check on the preview of the selected tile.
+class _SelectedMark extends StatelessWidget {
+  const _SelectedMark({required this.selected});
+
+  static const double _size = 18;
+
+  final bool selected;
+
+  @override
+  Widget build(BuildContext context) {
+    final duration = AppTheme.motionDuration(context, AppTheme.pressDuration);
+    return ExcludeSemantics(
+      child: AnimatedScale(
+        key: const ValueKey('res-style-selected-mark'),
+        scale: selected ? 1 : 0.6,
+        duration: duration,
+        curve: AppTheme.motionCurve,
+        child: AnimatedOpacity(
+          opacity: selected ? 1 : 0,
+          duration: duration,
+          child: const DecoratedBox(
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: AppTheme.accent,
+            ),
+            child: SizedBox.square(
+              dimension: _size,
+              child: Icon(Icons.check, size: 14, color: AppTheme.onAccent),
             ),
           ),
         ),

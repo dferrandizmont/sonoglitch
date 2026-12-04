@@ -15,7 +15,11 @@ String styleDescription(AppLocalizations l10n, String styleId) {
     'phosphor' => l10n.styleDescPhosphor,
     'ripple' => l10n.styleDescRipple,
     'thermal' => l10n.styleDescThermal,
+    'chladni' => l10n.styleDescChladni,
+    'bleed' => l10n.styleDescBleed,
     'prism' => l10n.styleDescPrism,
+    'mosaic' => l10n.styleDescMosaic,
+    'kaleido' => l10n.styleDescKaleido,
     _ => styleName(styleId),
   };
 }

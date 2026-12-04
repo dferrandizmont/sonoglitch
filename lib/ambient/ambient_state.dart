@@ -28,6 +28,7 @@ class AmbientState {
     this.gyroMotion = 0,
     this.accelMotion = 0,
     this.rawGyro,
+    this.detectionNoise,
   });
 
   /// 0 = silent, 1 = very loud.
@@ -77,6 +78,12 @@ class AmbientState {
   final double? rawGyro;
   final double? noiseCeilingDb;
 
+  /// The noise level the moment mode reads, or null when it is [noise].
+  ///
+  /// It follows the same intensity as [noise] but never the sensor response,
+  /// so Auto shot fires for the same sounds whatever the response is.
+  final double? detectionNoise;
+
   static const AmbientState calm = AmbientState();
 
   /// Move the trail vector into the rotated still's axes; the live state stays
@@ -117,6 +124,7 @@ class AmbientState {
       gyroMotion: gyroMotion,
       accelMotion: accelMotion,
       rawGyro: rawGyro,
+      detectionNoise: detectionNoise,
     );
   }
 
@@ -155,6 +163,7 @@ class AmbientState {
     gyroMotion: gyroMotion,
     accelMotion: accelMotion,
     rawGyro: rawGyro,
+    detectionNoise: detectionNoise,
   );
 
   Map<String, Object?> toJson() => {

@@ -55,6 +55,7 @@ class OriginalComparison {
   bool _holding = false;
 
   int _requests = 0;
+  int _loadGeneration = 0;
 
   /// Whether the original photo is the one that is shown.
   bool get showOriginal => _latched || _holding;
@@ -84,6 +85,7 @@ class OriginalComparison {
   /// A crop that finishes late finds a newer request and disposes itself.
   void clear() {
     _requests++;
+    _loadGeneration++;
     _decoded?.dispose();
     _decoded = null;
     _cropped?.dispose();
@@ -94,6 +96,7 @@ class OriginalComparison {
 
   /// Decodes a small copy of the original and crops it with [key].
   Future<void> load(ResultCacheKey key) async {
+    final generation = ++_loadGeneration;
     final capture = result();
     final source = capture.source;
     if (source == null) return;
@@ -112,7 +115,7 @@ class OriginalComparison {
       log.warning('result', 'the original photo could not be decoded: $error');
       return;
     }
-    if (!isMounted() || isClosing() || !identical(capture, result())) {
+    if (!isMounted() || isClosing() || generation != _loadGeneration) {
       decoded.dispose();
       return;
     }

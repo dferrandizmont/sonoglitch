@@ -17,7 +17,7 @@
 <a class="btn out" href="{{ site.repo_url }}">{{ c.cta_code }}</a>
 </div>
 </div>
-{% set hero = shots[site.screenshots.index('03-ripple-live')] %}<figure class="vf">
+{% set hero = shots[site.screenshots.index('03-chladni-live')] %}<figure class="vf">
 <span class="c tl"></span><span class="c tr"></span><span class="c bl"></span><span class="c br"></span>
 <picture>
 <source type="image/avif" srcset="{{ hero.avif }}" sizes="(max-width: 899px) 256px, 348px">
@@ -80,7 +80,7 @@
 {% for s in c.styles %}<div class="style"><dt>{{ s.name }}</dt><dd>{{ s.text }}</dd></div>{% endfor %}
 </dl>
 <ul class="feat" data-reveal="stagger" role="list">
-{% set photo = shots[site.screenshots.index('07-before-after')] %}{% for feature in c.features %}<li{% if loop.index0 < 3 %} class="has-stage"{% endif %}>{% if loop.index0 == 0 %}{{ stage_sensors(photo, c.sensor_values) }}{% elif loop.index0 == 1 %}{{ stage_listen(photo) }}{% elif loop.index0 == 2 %}{{ stage_shot(photo) }}{% endif %}<span class="mono">{{ '%02d' | format(loop.index) }}</span><h3>{{ c.feature_titles[loop.index0] }}</h3><p>{{ feature }}</p></li>
+{% set photo = shots[site.screenshots.index('07-result-sound-strip')] %}{% for feature in c.features %}<li{% if loop.index0 < 3 %} class="has-stage"{% endif %}>{% if loop.index0 == 0 %}{{ stage_sensors(photo, c.sensor_values) }}{% elif loop.index0 == 1 %}{{ stage_listen(photo) }}{% elif loop.index0 == 2 %}{{ stage_shot(photo) }}{% endif %}<span class="mono">{{ '%02d' | format(loop.index) }}</span><h3>{{ c.feature_titles[loop.index0] }}</h3><p>{{ feature }}</p></li>
 {% endfor %}
 </ul>
 </div>

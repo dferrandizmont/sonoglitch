@@ -11,6 +11,14 @@ test builds, and 1.0.0 is the first regular version.
 
 ## Unreleased
 
+## 1.2.0 · 2026-12-04
+
+- Burst: hold the shutter (or use the Burst action with TalkBack) to take 4 photos in a row, each with its own reading of the room. A ring around the shutter counts the shots, the self-timer works with it, and on the result screen you pick a frame and save it, or save all four. If a save fails you are told how many were saved and Save all retries only the rest. A one-time tip shows the gesture.
+- New styles: Mosaic rebuilds the photo with irregular glass tiles and grout lines; Chladni draws sand along the lines of a vibrating plate that follow the sound; Bleed lets ink and colour run out from the edges like wet paint.
+- Settings: Sensor response chooses how fast the effect follows the room (Fast, Normal or Slow). Normal keeps the previous behaviour, and it never changes how strong the effect is or when the auto shot fires.
+- New screenshots in the README and the store listing show the new styles, the burst, the camera buttons, Import a photo and Settings.
+- Fixed (Android): on slower phones the camera screen could run out of memory and close after several minutes left open. The microphone is now read once for loudness and the sound bands, and resumes on its own after another app has used it.
+
 ## 1.1.0 · 2026-12-03
 
 - Camera controls: a torch button on cameras that have one (it goes out when you leave the viewfinder, switch camera or take the photo), pinch to zoom with a zoom button that jumps between 1× and 2×, and the saved photo is framed like the zoomed viewfinder.

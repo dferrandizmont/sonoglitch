@@ -26,6 +26,7 @@ import 'features/result/capture_result.dart';
 import 'features/result/result_screen.dart';
 import 'features/settings/app_settings.dart';
 import 'features/settings/preferences_store.dart';
+import 'features/settings/sensor_response_sync.dart';
 import 'features/settings/settings_screen.dart';
 import 'features/styles/style_controller.dart';
 import 'features/styles/styles_screen.dart';
@@ -61,6 +62,8 @@ Future<void> main() async {
     motion: MotionService(),
     light: light,
   );
+  // The response is applied now and whenever the setting changes.
+  bindSensorResponse(settings, ambient);
   ScreenshotPhotoSource? photoSource;
   if (AppConfig.screenshotMode) {
     photoSource = await ScreenshotPhotoSource.find();
@@ -195,11 +198,10 @@ class SonoglitchApp extends StatelessWidget {
           ),
         );
       case Routes.result:
-        final result = settings.arguments as CaptureResult;
         return MaterialPageRoute<void>(
           settings: settings,
           builder: (context) => ResultScreen(
-            result: result,
+            result: settings.arguments as CaptureResult,
             export: export,
             settings: this.settings,
             log: log,

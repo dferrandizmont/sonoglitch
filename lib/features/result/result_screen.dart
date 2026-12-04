@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../debug/capture_metrics.dart';
@@ -9,6 +11,7 @@ import '../../l10n/app_localizations.dart';
 import '../../theme/app_theme.dart';
 import '../../theme/glitch_loader.dart';
 import 'capture_result.dart';
+import 'result_burst_strip.dart';
 import 'result_export_controller.dart';
 import 'result_measurements.dart';
 import 'result_picture.dart';
@@ -30,10 +33,20 @@ class ResultScreen extends StatefulWidget {
     this.onSourceReleased,
     this.photoExporter,
     this.styleStills,
+    this.burst,
+    this.burstIncomplete = false,
+    this.onClosing,
   });
 
   /// The picture and the measured values.
   final CaptureResult result;
+
+  /// The frames of a burst, in shutter order.
+  final List<CaptureResult>? burst;
+  final bool burstIncomplete;
+
+  /// Pending work that still needs the burst originals after disposal.
+  final ValueChanged<Future<void>>? onClosing;
 
   /// Used to compose, write and share the picture.
   final ExportService export;
@@ -68,6 +81,7 @@ class ResultScreen extends StatefulWidget {
 class _ResultScreenState extends State<ResultScreen>
     implements ResultExportHost {
   late final ResultExportController _controller;
+  Future<void>? _burstThumbnailWork;
 
   /// Height of the line of the loader and the megapixels text.
   static const double _processingSlotHeight = AppTheme.spaceSm * 2 + 20;
@@ -85,6 +99,7 @@ class _ResultScreenState extends State<ResultScreen>
       photoExporter: widget.photoExporter,
       styleStills: widget.styleStills,
       onSourceReleased: widget.onSourceReleased,
+      burst: widget.burst,
     )..initialize();
   }
 
@@ -92,7 +107,9 @@ class _ResultScreenState extends State<ResultScreen>
   void didUpdateWidget(ResultScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
     _controller.updateWidget(
-      result: widget.result,
+      result: identical(oldWidget.result, widget.result)
+          ? _controller.result
+          : widget.result,
       settings: widget.settings,
       onSourceReleased: widget.onSourceReleased,
     );
@@ -100,7 +117,12 @@ class _ResultScreenState extends State<ResultScreen>
 
   @override
   void dispose() {
-    _controller.dispose();
+    final work = _controller.dispose();
+    final thumbnails = _burstThumbnailWork;
+    widget.onClosing?.call(
+      thumbnails == null ? work : Future.wait([work, thumbnails]).then((_) {}),
+    );
+    unawaited(work);
     super.dispose();
   }
 
@@ -118,7 +140,8 @@ class _ResultScreenState extends State<ResultScreen>
   @override
   void showSnack(String message) {
     ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(message)));
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
   }
 
   @override
@@ -138,18 +161,28 @@ class _ResultScreenState extends State<ResultScreen>
     if (_controller.closeForRetake()) Navigator.of(context).pop();
   }
 
+  Future<void> _saveAll() {
+    final l10n = AppLocalizations.of(context);
+    return _controller.saveAll(
+      burstThumbnails: _burstThumbnailWork,
+      message: (saved, failed) => failed == 0
+          ? l10n.burstSaved(saved)
+          : l10n.burstSaveFailed(saved, saved + failed),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
 
-    return Scaffold(
+    final scaffold = Scaffold(
       backgroundColor: AppTheme.background,
       appBar: AppBar(
         title: Text(l10n.resultTitle),
         leading: IconButton(
           icon: const Icon(Icons.arrow_back),
           tooltip: MaterialLocalizations.of(context).backButtonTooltip,
-          onPressed: _retake,
+          onPressed: _controller.busy ? null : _retake,
         ),
       ),
       body: Column(
@@ -178,7 +211,7 @@ class _ResultScreenState extends State<ResultScreen>
                   ),
                   // The one loader of the screen sits where the photo is, so
                   // it stays in view however far the controls are scrolled.
-                  if (_controller.processing)
+                  if (_controller.processing || _controller.savingBurst)
                     IgnorePointer(
                       child: Container(
                         padding: const EdgeInsets.all(AppTheme.spaceMd),
@@ -219,15 +252,28 @@ class _ResultScreenState extends State<ResultScreen>
                             ),
                           ),
                   ),
+                  if (widget.burstIncomplete)
+                    ResultBurstNotice(message: l10n.burstCaptureIncomplete),
+                  if (widget.burst case final frames?)
+                    ResultBurstStrip(
+                      frames: frames,
+                      selected: _controller.selectedFrame,
+                      onLoading: (work) => _burstThumbnailWork = work,
+                      onSelect: _controller.selectorsEnabled
+                          ? _controller.selectFrame
+                          : null,
+                    ),
                   // The three values of an imported photo were set by hand, not
                   // measured, so they are not shown as readings.
-                  if (!widget.result.imported)
+                  if (!_controller.result.imported)
                     Padding(
                       padding: const EdgeInsets.symmetric(
                         horizontal: AppTheme.spaceMd,
                         vertical: AppTheme.spaceSm,
                       ),
-                      child: ResultMeasurements(ambient: widget.result.ambient),
+                      child: ResultMeasurements(
+                        ambient: _controller.result.ambient,
+                      ),
                     ),
                   // Only a photo that still has its original can be drawn in
                   // another style.
@@ -254,17 +300,26 @@ class _ResultScreenState extends State<ResultScreen>
               ),
             ),
           ),
-          ResultToolbar(
-            busy: _controller.busy,
-            ready: _controller.ready,
-            onRetake: _retake,
-            retakeLabel: _controller.imported ? l10n.importAdjust : null,
-            retakeIcon: _controller.imported ? Icons.tune : Icons.replay,
-            onShare: _controller.share,
-            onSave: _controller.save,
-          ),
         ],
       ),
+      bottomNavigationBar: ResultToolbar(
+        busy: _controller.busy,
+        ready: _controller.ready,
+        onRetake: _retake,
+        retakeLabel: _controller.imported ? l10n.importAdjust : null,
+        retakeIcon: _controller.imported ? Icons.tune : Icons.replay,
+        onShare: _controller.share,
+        onSave: _controller.save,
+        onSaveAll: widget.burst == null ? null : _saveAll,
+        savingAll: _controller.savingBurst,
+      ),
+    );
+    return PopScope<void>(
+      canPop: !_controller.busy,
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop) _controller.closeForRetake();
+      },
+      child: scaffold,
     );
   }
 

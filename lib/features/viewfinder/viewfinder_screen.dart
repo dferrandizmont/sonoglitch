@@ -20,6 +20,7 @@ import '../../features/import/imported_photo.dart';
 import '../../features/import/photo_importer.dart';
 import '../../features/import/photo_picker.dart';
 import '../../features/result/capture_result.dart';
+import '../../features/result/result_screen.dart';
 import '../../features/settings/app_settings.dart';
 import '../../features/styles/smart_pick.dart';
 import '../../features/styles/style_controller.dart';
@@ -223,6 +224,22 @@ class _ViewfinderScreenState extends State<ViewfinderScreen>
   String get cameraErrorMessage =>
       AppLocalizations.of(context).viewfinderCameraError;
 
+  /// Whether the last press on the shutter asked for a burst; the screen
+  /// only draws the burst while the camera is also capturing.
+  bool _burstRequested = false;
+
+  void _pressShutter() {
+    _burstRequested = false;
+    _controller.pressShutter();
+  }
+
+  void _pressBurst() {
+    _burstRequested = true;
+    // The first burst is the answer to the tip: it never shows again.
+    unawaited(widget.settings.setBurstTipSeen(true));
+    _controller.pressBurst();
+  }
+
   @override
   void notify() {
     if (mounted) setState(() {});
@@ -246,6 +263,32 @@ class _ViewfinderScreenState extends State<ViewfinderScreen>
   @override
   Future<void> pushResult(CaptureResult result) async {
     await Navigator.of(context).pushNamed(Routes.result, arguments: result);
+  }
+
+  @override
+  Future<void> pushBurstResult(
+    List<CaptureResult> results, {
+    required bool incomplete,
+  }) async {
+    Future<void>? closingWork;
+    final route = MaterialPageRoute<void>(
+      settings: const RouteSettings(name: Routes.result),
+      builder: (context) => ResultScreen(
+        result: results.first,
+        burst: results,
+        burstIncomplete: incomplete,
+        export: widget.export,
+        settings: widget.settings,
+        log: widget.log,
+        capture: widget.capture,
+        onClosing: (work) => closingWork = work,
+      ),
+    );
+    await Navigator.of(context).push(route);
+    // The originals belong to the result through its reverse transition and
+    // any reads that were already in flight when the screen was disposed.
+    await route.completed;
+    await closingWork;
   }
 
   void _onTap() => _tapGesture.register();
@@ -480,9 +523,67 @@ class _ViewfinderScreenState extends State<ViewfinderScreen>
     unawaited(widget.settings.setTipsSeen(true));
   }
 
+  /// The line that says what the camera is doing, with a gap on each side.
+  ///
+  /// While the burst tip is unseen the gaps grow to make a 48 high region (the
+  /// space under the shutter gives the same back, so nothing else is
+  /// squeezed). When the tip is the line shown, the region is the target that
+  /// dismisses it, and one button for a screen reader.
+  Widget _statusRegion(
+    AppLocalizations l10n, {
+    required bool room,
+    required bool visible,
+    required bool showing,
+  }) {
+    final gap = AnimatedContainer(
+      duration: AppTheme.motionDuration(context, AppTheme.pressDuration),
+      curve: AppTheme.motionCurve,
+      height: room ? AppTheme.spaceSmMd : AppTheme.spaceSm,
+    );
+    final tip = l10n.burstHint(CameraService.burstLength);
+    final region = Column(
+      children: [
+        gap,
+        ViewfinderStatusSlot(
+          capturing: _controller.capturing,
+          armed: _controller.momentArmed,
+          burst: _burstRequested,
+          burstShot: _controller.burstShot,
+          burstTotal: CameraService.burstLength,
+          hint: visible ? tip : null,
+          dismissible: true,
+          error:
+              _controller.cameraError ??
+              (_controller.captureFailed ? l10n.viewfinderCaptureError : null),
+        ),
+        gap,
+      ],
+    );
+    if (!showing) return region;
+    void dismiss() => widget.settings.setBurstTipSeen(true);
+    return Semantics(
+      container: true,
+      sortKey: ViewfinderOrder.status,
+      button: true,
+      label: tip,
+      hint: l10n.viewfinderTipDismiss,
+      onTap: dismiss,
+      excludeSemantics: true,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: dismiss,
+        child: region,
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    // The request ends with the capture, or with the countdown it started.
+    if (!_controller.capturing && !_controller.counting) {
+      _burstRequested = false;
+    }
     return Scaffold(
       backgroundColor: AppTheme.background,
       body: Stack(
@@ -573,6 +674,23 @@ class _ViewfinderScreenState extends State<ViewfinderScreen>
                         widget.settings.isLoaded &&
                         !widget.settings.tipsSeen &&
                         !_controller.counting;
+                    // The burst tip is its own, one-time line: people who
+                    // dismissed the first-run tip still get to read it. Its
+                    // room is kept for as long as it is unseen, whatever the
+                    // line says at the moment, so nothing moves in between.
+                    final burstTipRoom =
+                        widget.settings.isLoaded &&
+                        !widget.settings.burstTipSeen &&
+                        _controller.burstEnabled;
+                    final burstTipVisible =
+                        burstTipRoom && !_controller.counting;
+                    // The line is the tip only while nothing else is said.
+                    final burstTipShowing =
+                        burstTipVisible &&
+                        !_controller.capturing &&
+                        !_controller.momentArmed &&
+                        _controller.cameraError == null &&
+                        !_controller.captureFailed;
                     final diagnosticsVisible =
                         widget.settings.diagnosticsEnabled &&
                         !_controller.counting;
@@ -750,17 +868,12 @@ class _ViewfinderScreenState extends State<ViewfinderScreen>
                             onChoose: _openStyles,
                           ),
                         ),
-                        const SizedBox(height: AppTheme.spaceSm),
-                        ViewfinderStatusSlot(
-                          capturing: _controller.capturing,
-                          armed: _controller.momentArmed,
-                          error:
-                              _controller.cameraError ??
-                              (_controller.captureFailed
-                                  ? l10n.viewfinderCaptureError
-                                  : null),
+                        _statusRegion(
+                          l10n,
+                          room: burstTipRoom,
+                          visible: burstTipVisible,
+                          showing: burstTipShowing,
                         ),
-                        const SizedBox(height: AppTheme.spaceSm),
                         Semantics(
                           container: true,
                           sortKey: ViewfinderOrder.shutterRow,
@@ -768,15 +881,30 @@ class _ViewfinderScreenState extends State<ViewfinderScreen>
                             armed: _controller.momentArmed,
                             busy: _controller.capturing,
                             counting: _controller.counting,
+                            burstActive:
+                                _burstRequested && _controller.capturing,
+                            burstShot: _controller.burstShot,
                             pulse: _pulse,
                             onAutoShot: _controller.toggleMoment,
-                            onShutter: _controller.pressShutter,
+                            onShutter: _pressShutter,
+                            onBurst: _controller.burstEnabled
+                                ? _pressBurst
+                                : null,
                             onFlip: _controller.flip,
                             shutterLabel: l10n.viewfinderShutterTooltip,
                             cancelLabel: l10n.viewfinderTimerCancel,
                           ),
                         ),
-                        const SizedBox(height: AppTheme.spaceMd),
+                        AnimatedContainer(
+                          duration: AppTheme.motionDuration(
+                            context,
+                            AppTheme.pressDuration,
+                          ),
+                          curve: AppTheme.motionCurve,
+                          height: burstTipRoom
+                              ? AppTheme.spaceSm
+                              : AppTheme.spaceMd,
+                        ),
                       ],
                     );
                   },

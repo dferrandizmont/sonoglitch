@@ -13,6 +13,8 @@ import '../ambient/motion_service.dart';
 import '../ambient/signature/signature_signals.dart';
 import '../debug/capture_timings.dart';
 import '../debug/debug_log.dart';
+import 'burst_cache.dart';
+import 'burst_camera_device.dart';
 import 'camera_controls.dart';
 import 'camera_device.dart';
 import 'camera_metrics.dart';
@@ -76,6 +78,10 @@ class CameraService {
     Future<ui.Image> Function(FrameConversion)? imageFactory,
     FrameWorkerFactory? workerFactory,
   }) : _deviceFactory = deviceFactory ?? pluginCameraDevice,
+       _burstDeviceFactory = deviceFactory == null
+           ? BurstCameraDevice.new
+           : ((description) =>
+                 deviceFactory(description, ResolutionPreset.max)),
        _lister = lister ?? availableCameras,
        _imageFactory = imageFactory ?? _toUiImage,
        _workerFactory = workerFactory ?? inlineFrameWorker;
@@ -107,6 +113,7 @@ class CameraService {
 
   /// Builds the camera that the service drives.
   final CameraDeviceFactory _deviceFactory;
+  final StillCameraDevice Function(CameraDescription) _burstDeviceFactory;
 
   /// The cameras of the device.
   final CameraLister _lister;
@@ -143,6 +150,8 @@ class CameraService {
 
   /// How long the shutter waits for the device to supply a picture.
   static const takePictureTimeout = Duration(seconds: 20);
+  static const burstTimeout = Duration(seconds: 30);
+  static const burstLength = 4;
   static const _captureTimeoutCode = 'capture-timeout';
 
   /// The failures that the open camera reports by itself.
@@ -204,6 +213,7 @@ class CameraService {
   /// Counts the pauses and closings, so a picture that is being prepared
   /// notices that it must not be taken any more.
   int _stillEpoch = 0;
+  Completer<void>? _burstStop;
 
   /// The zoom the open camera really has, after its last successful command.
   double _appliedZoom = 1;
@@ -337,6 +347,7 @@ class CameraService {
       // A picture that is being prepared must not be taken behind the back
       // of a viewfinder that is hidden.
       _stillEpoch++;
+      _interruptBurst();
     }
     motion?.resetScene();
     // The colourfulness of the previous camera is forgotten: a paused camera
@@ -418,9 +429,13 @@ class CameraService {
     try {
       await _openLive();
     } catch (error, stackTrace) {
-      log.error('camera', 'the live stream did not recover', error, stackTrace);
-      if (!_disposed) reportFailure(error.toString());
+      _reportLiveRecoveryFailure(error, stackTrace);
     }
+  }
+
+  void _reportLiveRecoveryFailure(Object error, StackTrace stackTrace) {
+    log.error('camera', 'the live stream did not recover', error, stackTrace);
+    if (!_disposed) reportFailure(error.toString());
   }
 
   /// Takes the picture and returns it as an upright image.
@@ -499,6 +514,190 @@ class CameraService {
     // The viewfinder can leave its busy state while the shutter's cleanup
     // still owns the queue. Later hardware operations wait for that cleanup.
     return Future.any([shot, timeout.future]);
+  }
+
+  /// Takes up to four pictures on one high-resolution camera. [freeze] runs
+  /// immediately before each shutter call, paired with that frame's still.
+  Future<({List<({StillCapture still, T frozen})> frames, bool timedOut})>
+  captureBurst<T>({
+    required BurstCache cache,
+    required T Function() freeze,
+  }) async {
+    final epoch = _stillEpoch;
+    _checkStill(epoch);
+    if (_burstStop != null) {
+      throw StateError('A burst is already in progress');
+    }
+    final lens = _description;
+    final framing = controls.value;
+    final frames = <({StillCapture still, T frozen})>[];
+    final stop = _burstStop = Completer<void>();
+    var timedOut = false;
+    var swapping = false;
+    final timer = Timer(burstTimeout, () {
+      timedOut = true;
+      if (swapping) _recoveringCapture = true;
+      _interruptBurst();
+    });
+    final timeout = CameraException(
+      _captureTimeoutCode,
+      'The burst did not finish in time',
+    );
+
+    void check() {
+      _checkStill(epoch);
+      if (timedOut) throw timeout;
+    }
+
+    Future<void> waitForCamera(Future<void> work) async {
+      try {
+        await Future.any([work, stop.future]);
+      } finally {
+        check();
+      }
+    }
+
+    Future<void> reopenLive(Future<void> stop, {required bool retrying}) async {
+      try {
+        await _openLive(stop: stop);
+      } catch (error, stackTrace) {
+        if (epoch == _stillEpoch && (retrying || !timedOut)) {
+          _reportLiveRecoveryFailure(error, stackTrace);
+        }
+      }
+    }
+
+    try {
+      return await _serial(() async {
+        check();
+        if (lens == null ||
+            !identical(lens, _description) ||
+            _device == null ||
+            _flipsPending > 0) {
+          throw CameraException(
+            'camera-unavailable',
+            'The camera is unavailable',
+          );
+        }
+        _resetTorchRequest();
+        swapping = true;
+        StillCameraDevice? device;
+        var initialized = false;
+        try {
+          await _teardownLive(
+            keepTorch: true,
+            preserveScene: true,
+            stop: stop.future,
+          );
+          check();
+          device = _burstDeviceFactory(lens);
+          await waitForCamera(device.initialize());
+          initialized = true;
+          await waitForCamera(_frameStill(device, framing, check));
+          for (var index = 0; index < burstLength; index++) {
+            check();
+            final turns = preserveSourceOrientation
+                ? 0
+                : motion?.orientation.value.quarterTurns ?? 0;
+            String? path;
+            File? file;
+            try {
+              final frozen = freeze();
+              final started = clock();
+              final picture = device.takePicture();
+              path = await Future.any<String?>([
+                picture,
+                stop.future.then((_) => null),
+              ]);
+              if (path == null) {
+                // A shutter already sent to the device can still write a file.
+                unawaited(
+                  picture.then<void>(_deleteStill, onError: (Object _) {}),
+                );
+              }
+              check();
+              final takeMs = (clock() - started) / 1000;
+              file = await cache.keep(path!);
+              check();
+              final still = await _orientCapture(
+                await _encodedCapture(
+                  await file.readAsBytes(),
+                  lens,
+                  takeMs,
+                  file: file,
+                ),
+                turns,
+                lens,
+              );
+              check();
+              frames.add((still: still, frozen: frozen));
+              file = null; // The result now owns this cached original.
+            } catch (error, stackTrace) {
+              check();
+              log.error('camera', 'a burst frame failed', error, stackTrace);
+            } finally {
+              if (file != null) await cache.discard(file);
+              if (path != null) await _deleteStill(path);
+            }
+          }
+        } on CameraException catch (error) {
+          if (!identical(error, timeout) || frames.isEmpty) rethrow;
+        } finally {
+          try {
+            if (device != null) {
+              if (initialized && framing.torchOn) {
+                await _waitForCleanup(
+                  _torchOff(device)
+                      .timeout(framingSettle, onTimeout: () => false),
+                  stop.future,
+                );
+              }
+              await _waitForCleanup(device.dispose(), stop.future);
+            }
+          } catch (error, stackTrace) {
+            log.error(
+              'camera',
+              'the burst camera was not closed cleanly',
+              error,
+              stackTrace,
+            );
+          }
+          motion?.resetScene();
+          _reopenOnResume = true;
+          if (epoch == _stillEpoch && !timedOut) {
+            await reopenLive(stop.future, retrying: false);
+          }
+          if (epoch == _stillEpoch && timedOut) {
+            // Give a fresh live device a bounded opening even when the burst
+            // used its whole deadline or had to abandon a stalled live open.
+            final retry = _burstStop = Completer<void>();
+            final recoveryTimer = Timer(burstTimeout, _interruptBurst);
+            try {
+              await reopenLive(retry.future, retrying: true);
+            } finally {
+              recoveryTimer.cancel();
+            }
+          }
+          _recoveringCapture = false;
+        }
+        _checkStill(epoch);
+        if (frames.isEmpty) {
+          throw StateError('The burst did not return a picture');
+        }
+        return (
+          frames: List<({StillCapture still, T frozen})>.unmodifiable(frames),
+          timedOut: timedOut && frames.length < burstLength,
+        );
+      });
+    } finally {
+      timer.cancel();
+      _burstStop = null;
+    }
+  }
+
+  void _interruptBurst() {
+    final stop = _burstStop;
+    if (stop != null && !stop.isCompleted) stop.complete();
   }
 
   /// The code of the error of a picture that must not be taken any more.
@@ -633,6 +832,7 @@ class CameraService {
     _resetTorchRequest();
     _generation++;
     _stillEpoch++;
+    _interruptBurst();
     // The worker of the frames is closed at once: a frame that is in flight
     // is dropped, not published after the camera is gone.
     _closeWorker();
@@ -678,7 +878,7 @@ class CameraService {
         message.contains('stream-configuration');
   }
 
-  Future<void> _openLive() async {
+  Future<void> _openLive({Future<void>? stop}) async {
     final description = _description;
     if (description == null || _disposed) return;
     _reopenOnResume = true;
@@ -699,11 +899,20 @@ class CameraService {
       }
       reportFailure(message);
     });
+    final interrupted = stop?.then<void>((_) {
+      throw CameraException(
+        _captureTimeoutCode,
+        'The live camera opening was interrupted',
+      );
+    });
+    Future<void> wait(Future<void> work) =>
+        interrupted == null ? work : Future.any([work, interrupted]);
+
     try {
-      await device.initialize();
+      await wait(Future<void>.sync(device.initialize));
       if (_disposed || generation != _generation) {
         unawaited(errors.cancel());
-        await _release(device);
+        await _waitForCleanup(_release(device), stop);
         return;
       }
       if (configurationFailure case final message?) {
@@ -711,26 +920,26 @@ class CameraService {
       }
       _device = device;
       _deviceErrors = errors;
-      await _configureControls(device);
+      await wait(_configureControls(device));
       _previewPaused = false;
       _previewUnsupported = false;
       if (_paused) {
-        await _setPreviewPaused(device, true);
+        await wait(_setPreviewPaused(device, true));
       } else {
-        await _startStream();
+        await wait(_startStream());
       }
       if (!_disposed && !_paused && _pausesPending == 0 && !_hasLiveFailure) {
-        await _applyLiveTorch(device, controls.value.torchOn);
+        await wait(_applyLiveTorch(device, controls.value.torchOn));
       }
       if (configurationFailure case final message?) {
         throw CameraException('stream-configuration', message);
       }
     } catch (_) {
       if (identical(_device, device)) {
-        await _teardownLive();
+        await _teardownLive(stop: stop);
       } else {
         unawaited(errors.cancel());
-        await _release(device);
+        await _waitForCleanup(_release(device), stop);
       }
       if (configurationFailure case final message?) {
         throw CameraException('stream-configuration', message);
@@ -755,6 +964,7 @@ class CameraService {
     } catch (error) {
       log.warning('camera', 'the zoom range is not known: $error');
     }
+    if (!identical(_device, device)) return;
     // A camera that was just opened is at 1x with the torch out.
     var zoom = 1.0;
     final requested = controls.value.zoom;
@@ -794,8 +1004,10 @@ class CameraService {
     final epoch = _stillEpoch;
     try {
       await device.setTorch(on);
+      if (!identical(_device, device)) return;
       _torchLit = on;
     } catch (error) {
+      if (!identical(_device, device)) return;
       log.warning('camera', 'the torch did not change: $error');
       if (on) {
         final name = _description?.name;
@@ -811,7 +1023,7 @@ class CameraService {
   }
 
   /// Turns the torch of [device] off and says whether the camera obeyed.
-  Future<bool> _torchOff(CameraDevice device) async {
+  Future<bool> _torchOff(StillCameraDevice device) async {
     try {
       await device.setTorch(false);
       if (identical(device, _device)) _torchLit = false;
@@ -830,19 +1042,21 @@ class CameraService {
       } else {
         await device.resumePreview();
       }
+      if (!identical(_device, device)) return false;
       _previewPaused = paused;
       log.info('camera', 'native preview ${paused ? 'paused' : 'resumed'}');
       return true;
     } on UnimplementedError {
-      _previewUnsupported = true;
+      if (identical(_device, device)) _previewUnsupported = true;
       return true;
     } on UnsupportedError {
-      _previewUnsupported = true;
+      if (identical(_device, device)) _previewUnsupported = true;
       return true;
     } on MissingPluginException {
-      _previewUnsupported = true;
+      if (identical(_device, device)) _previewUnsupported = true;
       return true;
     } catch (error, stackTrace) {
+      if (!identical(_device, device)) return false;
       if (error is CameraException &&
           (error.code == 'notImplemented' || error.code == 'notSupported')) {
         _previewUnsupported = true;
@@ -866,7 +1080,8 @@ class CameraService {
     if (device == null) return;
     // A failed stop may have left a callback from an invalidated epoch.
     if (device.isStreamingImages) await device.stopImageStream();
-    if (_disposed ||
+    if (!identical(_device, device) ||
+        _disposed ||
         _paused ||
         (resumeRequest != null && resumeRequest != _pauseRequestGeneration)) {
       return;
@@ -875,6 +1090,7 @@ class CameraService {
     await _openWorker();
     // The camera may have been hidden while the worker was starting: the
     // stream must not start behind the back of the viewfinder.
+    if (!identical(_device, device)) return;
     if (_disposed ||
         _paused ||
         (resumeRequest != null && resumeRequest != _pauseRequestGeneration)) {
@@ -890,6 +1106,7 @@ class CameraService {
   /// stops, so a frame that was in flight is dropped with it.
   Future<void> _openWorker() async {
     if (_worker != null) return;
+    final generation = _streamGeneration;
     FrameConversionWorker? worker;
     try {
       worker = _workerFactory(converter);
@@ -906,7 +1123,7 @@ class CameraService {
     // The camera may have been hidden or closed while the worker was
     // starting: the worker that was just created is released instead of
     // staying alive behind a closed viewfinder.
-    if (_disposed || _paused) {
+    if (_disposed || _paused || generation != _streamGeneration) {
       worker.dispose();
       return;
     }
@@ -926,7 +1143,11 @@ class CameraService {
     worker?.dispose();
   }
 
-  Future<void> _teardownLive({bool keepTorch = false}) async {
+  Future<void> _teardownLive({
+    bool keepTorch = false,
+    bool preserveScene = false,
+    Future<void>? stop,
+  }) async {
     final device = _device;
     final torchLit = _torchLit;
     _device = null;
@@ -939,20 +1160,26 @@ class CameraService {
     // The worker of the frames goes with the stream: a frame that is in
     // flight is dropped instead of arriving after the camera is closed.
     _closeWorker();
-    motion?.resetScene();
-    // Another camera may be opened next: the colours of this one are dropped.
-    signals?.clearScene();
+    if (!preserveScene) {
+      motion?.resetScene();
+      signals?.clearScene();
+    }
     if (device == null) return;
-    if (!keepTorch && torchLit) await _torchOff(device);
+    if (!keepTorch && torchLit) {
+      await _waitForCleanup(_torchOff(device), stop);
+    }
     try {
       if (device.isStreamingImages) {
-        await device.stopImageStream();
+        await _waitForCleanup(device.stopImageStream(), stop);
       }
     } catch (error) {
       log.warning('camera', 'the stream did not stop cleanly: $error');
     }
-    await _release(device);
+    await _waitForCleanup(_release(device), stop);
   }
+
+  static Future<void> _waitForCleanup(Future<void> work, Future<void>? stop) =>
+      stop == null ? work : Future.any([work, stop]);
 
   /// Closes [device] and forgets it when it is the one in use.
   Future<void> _release(CameraDevice device) async {
@@ -1115,7 +1342,7 @@ class CameraService {
         );
       }
       _checkStill(epoch);
-      await _frameStill(still, framing, epoch);
+      await _frameStill(still, framing, () => _checkStill(epoch));
       _checkStill(epoch);
       final takeStart = clock();
       try {
@@ -1182,7 +1409,7 @@ class CameraService {
     try {
       // The camera of the viewfinder may have another zoom by now: the
       // picture is framed like the shutter asked, or it is not taken.
-      await _frameStill(device, framing, epoch);
+      await _frameStill(device, framing, () => _checkStill(epoch));
       _checkStill(epoch);
       final takeStart = clock();
       try {
@@ -1278,9 +1505,9 @@ class CameraService {
   /// A failure is not swallowed: a photo taken at the wrong zoom or in the
   /// dark would be a silent lie, so the capture fails or falls back instead.
   Future<void> _frameStill(
-    CameraDevice device,
+    StillCameraDevice device,
     CameraControls framing,
-    int epoch,
+    void Function() check,
   ) async {
     var settle = false;
     final live = identical(device, _device);
@@ -1289,7 +1516,7 @@ class CameraService {
     final needsZoom = (zoom - current).abs() > 0.001;
     if (!live || needsZoom) {
       final range = await device.zoomRange();
-      _checkStill(epoch);
+      check();
       if (zoom < range.min || zoom > range.max) {
         throw CameraException(
           'still-zoom-out-of-range',
@@ -1303,12 +1530,12 @@ class CameraService {
       settle = true;
     }
     if (framing.torchOn) {
-      _checkStill(epoch);
+      check();
       await device.setTorch(true);
       if (live) _torchLit = true;
       settle = true;
     } else if (live && _torchLit) {
-      _checkStill(epoch);
+      check();
       if (!await _torchOff(device)) {
         throw CameraException('still-torch-on', 'The torch did not go out');
       }
@@ -1322,19 +1549,16 @@ class CameraService {
   Future<StillCapture> _encodedCapture(
     Uint8List bytes,
     CameraDescription description,
-    double takeMs,
-  ) async {
+    double takeMs, {
+    File? file,
+  }) async {
+    final exif = readExifOrientation(bytes);
     final source = await EncodedStill.read(
       bytes,
-      (data, width, height) => decodeStill(
-        data,
-        description,
-        targetWidth: width,
-        targetHeight: height,
-      ),
+      _stillDecoder(description),
       swapAxes: (width, height) {
         if (preserveSourceOrientation) return false;
-        if (readExifOrientation(bytes) != null) return false;
+        if (exif != null) return false;
         final rotation = _decideStillRotation(
           exif: null,
           sensorOrientation: description.sensorOrientation,
@@ -1350,11 +1574,23 @@ class CameraService {
           'native=${source.width}x${source.height} bytes=${bytes.length}',
     );
     return StillCapture.encoded(
-      source: source,
-      decodedMirrored: _decodedMirrored(bytes),
+      source: file == null ? source : FileStill(file, source),
+      decodedMirrored: ExifOrientation.fromValue(exif ?? 1)?.mirrored ?? false,
       timings: CaptureTimings(takeMs: takeMs),
     );
   }
+
+  // FileStill keeps this decoder after the metadata read, so build it in a
+  // scope that has no reference to the original bytes.
+  Future<ui.Image> Function(Uint8List, int, int) _stillDecoder(
+    CameraDescription description,
+  ) =>
+      (data, width, height) => decodeStill(
+        data,
+        description,
+        targetWidth: width,
+        targetHeight: height,
+      );
 
   static bool _decodedMirrored(Uint8List bytes) =>
       ExifOrientation.fromValue(readExifOrientation(bytes) ?? 1)?.mirrored ??

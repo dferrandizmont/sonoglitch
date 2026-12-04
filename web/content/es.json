@@ -34,26 +34,26 @@
   "shots_hint": "Desliza en horizontal",
   "screenshot_captions": {
     "01-prism-live": "Prism · en directo",
-    "02-thermal-live": "Thermal · en directo",
-    "03-ripple-live": "Ripple · en directo",
-    "04-result-full": "Static · con efecto",
-    "05-result-sound-strip": "Banda de sonido",
-    "06-result-poster": "Póster · 9:16",
-    "07-before-after": "Original · sin efecto",
+    "02-mosaic-live": "Mosaic · en directo",
+    "03-chladni-live": "Chladni · en directo",
+    "04-bleed-live": "Bleed · en directo",
+    "05-burst-live": "Ráfaga de 4",
+    "06-result-burst": "Ráfaga · elige un fotograma",
+    "07-result-sound-strip": "Banda de sonido",
     "08-landscape-result": "Horizontal"
   },
   "screenshot_alts": {
     "01-prism-live": "Visor en directo con el estilo Prism sobre fuegos artificiales, con los medidores de ruido, luz y movimiento arriba",
-    "02-thermal-live": "Visor en directo con el estilo Thermal sobre una torre humana en una plaza",
-    "03-ripple-live": "Visor en directo con el estilo Ripple sobre un faro, con ondas concéntricas en el cielo",
-    "04-result-full": "Pantalla de la foto de una persona entre chispas con el estilo Static, el recorte Vertical 4:5 y la composición Completa, con los botones Repetir, Compartir y Guardar",
-    "05-result-sound-strip": "Pantalla de la foto con la composición Banda de sonido: bajo la foto de chispas, una banda con las lecturas de sonido, luz y movimiento",
-    "06-result-poster": "Foto de una persona entre chispas con la composición Póster, el recorte Historia 9:16, el estilo Static y las lecturas del ambiente",
-    "07-before-after": "Foto original de la persona entre chispas, sin el efecto, en el modo de comparación",
-    "08-landscape-result": "Foto horizontal de una costa con un hotel y una piscina, con el estilo Phosphor, la composición Banda de sonido y el recorte Original"
+    "02-mosaic-live": "Visor en directo con el estilo Mosaic: teselas de cristal sobre un grafiti, con la cuadrícula de tercios activada",
+    "03-chladni-live": "Visor en directo con el estilo Chladni: líneas de arena sobre un faro",
+    "04-bleed-live": "Visor en directo con el estilo Bleed: tinta y color que se escurren desde los bordes de unos paraguas colgados",
+    "05-burst-live": "Visor durante una ráfaga: un anillo alrededor del disparador cuenta las fotos",
+    "06-result-burst": "Pantalla de resultado de una ráfaga con los cuatro fotogramas para elegir y el botón Guardar todas",
+    "07-result-sound-strip": "Pantalla de la foto con la composición Banda de sonido: bajo la foto de chispas, una banda con las lecturas de sonido, luz y movimiento y el espectro",
+    "08-landscape-result": "Foto horizontal de una costa con un hotel y una piscina, con el estilo Bleed, la composición Banda de sonido y el recorte Original"
   },
   "features_intro": "Cada estilo usa las tres lecturas a su manera, y el efecto está acotado, así que el sujeto sigue siendo reconocible.",
-  "styles_label": "Los seis estilos",
+  "styles_label": "Los nueve estilos",
   "styles": [
     {
       "name": "Static",
@@ -68,6 +68,10 @@
       "text": "Pantalla CRT antigua con estelas verdes"
     },
     {
+      "name": "Chladni",
+      "text": "La arena dibuja las líneas de una placa que vibra"
+    },
+    {
       "name": "Ripple",
       "text": "El sonido se extiende como ondas en el agua"
     },
@@ -76,22 +80,30 @@
       "text": "Colores y curvas de cámara térmica"
     },
     {
+      "name": "Bleed",
+      "text": "La tinta y el color se escurren desde los bordes"
+    },
+    {
+      "name": "Mosaic",
+      "text": "La foto rehecha con teselas de cristal"
+    },
+    {
       "name": "Prism",
       "text": "Deformación fluida que separa colores"
     }
   ],
   "feature_titles": [
-    "Seis estilos",
+    "Nueve estilos",
     "Visor en directo",
-    "Disparo auto",
+    "Disparo auto y ráfaga",
     "Tres composiciones",
     "Cuatro recortes",
     "Calidad y formato"
   ],
   "features": [
-    "Static, Tape, Phosphor, Ripple, Thermal y Prism convierten el ruido, la luz y el movimiento en un glitch distinto cada uno.",
+    "Static, Tape, Phosphor, Chladni, Ripple, Thermal, Bleed, Mosaic y Prism convierten el ruido, la luz y el movimiento en un tipo de glitch distinto cada uno.",
     "El efecto ya está sobre la imagen. Desliza o usa el botón de estilo para cambiarlo; el panel de estilos ofrece también Al azar y Según el lugar, que elige un estilo para el ambiente y te dice por qué.",
-    "La cámara hace la foto sola cuando el sonido supera un umbral tras un segundo de calma, o cuando la escena da un salto.",
+    "La cámara hace la foto sola cuando el sonido supera un umbral tras un segundo de calma, o cuando la escena da un salto. Mantén el disparador para una ráfaga de cuatro fotos y elige una o guárdalas todas.",
     "Completa es solo la foto, Banda de sonido añade una banda con el sonido, la luz y el movimiento, y Póster es un marco con el estilo y las lecturas.",
     "Original, Cuadrado 1:1, Vertical 4:5 e Historia 9:16.",
     "Guarda o comparte tus fotos en PNG o JPEG. Elige calidad Estándar, Alta o Máxima y mantén pulsada la foto para compararla con el original."
@@ -183,9 +195,18 @@
   "issue_link": "Abre una incidencia en GitHub",
   "licence_text": "Licencia Apache-2.0",
   "sensor_values": [
-    { "value": "82", "unit": "dB" },
-    { "value": "420", "unit": "lx" },
-    { "value": "0.70", "unit": "m/s²" }
+    {
+      "value": "82",
+      "unit": "dB"
+    },
+    {
+      "value": "420",
+      "unit": "lx"
+    },
+    {
+      "value": "0.70",
+      "unit": "m/s²"
+    }
   ],
   "privacy_date": "2026-12-03"
 }

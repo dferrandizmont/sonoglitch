@@ -3,18 +3,22 @@ package io.github.dferrandizmont.sonoglitch
 import android.media.AudioFormat
 import android.media.AudioRecord
 import android.media.MediaRecorder
-import android.os.Handler
 import android.os.Build
+import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import io.flutter.plugin.common.EventChannel
 import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicReference
 import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.log10
 import kotlin.math.max
 import kotlin.math.sin
 
-/** PCM is overwritten in native memory; only three dBFS numbers leave this class. */
+/** PCM stays in native memory; only three band energies and a loudness value leave this class. */
 class SpectrumPlugin : EventChannel.StreamHandler {
     private val main = Handler(Looper.getMainLooper())
     private var sink: EventChannel.EventSink? = null
@@ -28,6 +32,33 @@ class SpectrumPlugin : EventChannel.StreamHandler {
     private var disposed = false
     // Only main changes the generation; both background threads read it.
     @Volatile private var generation = 0
+
+    private class Reading(val generation: Int, val values: DoubleArray)
+
+    // Keep a single slot for the latest reading and a single main-thread post.
+    // A worker racing with stop() can still fill the slot. The generation
+    // check discards that reading, and control joins the worker before restart.
+    private val latest = AtomicReference<Reading>()
+    private val posted = AtomicBoolean()
+    private val deliverLatest = Runnable {
+        try {
+            val reading = latest.getAndSet(null)
+            if (reading != null && reading.generation == generation) {
+                sink?.success(reading.values)
+            }
+        } finally {
+            posted.set(false)
+            // A reader may have replaced the slot while this runnable held the
+            // flag. Recheck after releasing it so that update cannot be lost.
+            if (latest.get() != null) postLatest()
+        }
+    }
+
+    private fun postLatest() {
+        // The worker replaces the slot even when a delivery is already queued.
+        // The flag stays set through delivery, so at most one callback is pending.
+        if (posted.compareAndSet(false, true)) main.post(deliverLatest)
+    }
 
     override fun onListen(arguments: Any?, events: EventChannel.EventSink?) {
         if (disposed) return
@@ -103,6 +134,7 @@ class SpectrumPlugin : EventChannel.StreamHandler {
         // Invalidate reads and already-posted events immediately on main.
         // All potentially blocking native work runs behind earlier lifecycle work.
         generation++
+        latest.set(null)
         control.execute { stopInput() }
     }
 
@@ -146,6 +178,11 @@ class SpectrumPlugin : EventChannel.StreamHandler {
         val window = DoubleArray(FRAME) { 0.5 * (1 - cos(2 * PI * it / (FRAME - 1))) }
         val windowPower = window.sumOf { it * it }
         var nextEvent = 0L
+        var nextSilenceCheck = 0L
+        var minSample = Int.MAX_VALUE
+        var maxSample = Int.MIN_VALUE
+        var loudnessSamples = 0
+        var loudnessDb: Double? = null
         try {
             while (current == generation) {
                 var offset = 0
@@ -155,37 +192,54 @@ class SpectrumPlugin : EventChannel.StreamHandler {
                     offset += count
                 }
                 if (current != generation) break
-                if (Build.VERSION.SDK_INT >= 29) {
+                val now = SystemClock.elapsedRealtimeNanos()
+                // Query on the first frame and then at most once per second:
+                // Android allocates a recording configuration for this call.
+                if (Build.VERSION.SDK_INT >= 29 && now >= nextSilenceCheck) {
                     check(input.activeRecordingConfiguration?.isClientSilenced != true)
+                    nextSilenceCheck = now + 1_000_000_000L
                 }
+                // Accumulate across FFT frames, even those skipped for delivery.
+                // Hold each completed 145 ms window's dB until the next is ready.
+                for (sample in pcm) {
+                    minSample = minOf(minSample, sample.toInt())
+                    maxSample = maxOf(maxSample, sample.toInt())
+                    if (++loudnessSamples == LOUDNESS_WINDOW_SAMPLES) {
+                        loudnessDb = decibels(minSample, maxSample)
+                        loudnessSamples = 0
+                        minSample = Int.MAX_VALUE
+                        maxSample = Int.MIN_VALUE
+                    }
+                }
+                if (now < nextEvent) continue
+                nextEvent = if (nextEvent == 0L) now + 50_000_000L
+                    else nextEvent + 50_000_000L
+
                 for (i in 0 until FRAME) {
                     real[i] = pcm[i] / 32768.0 * window[i]
                     imaginary[i] = 0.0
                 }
                 fft(real, imaginary)
-                val now = android.os.SystemClock.elapsedRealtimeNanos()
-                if (now >= nextEvent) {
-                    nextEvent = if (nextEvent == 0L) now + 50_000_000L
-                        else nextEvent + 50_000_000L
-                    val powers = DoubleArray(3)
-                    for (bin in 1..FRAME / 2) {
-                        val frequency = bin.toDouble() * RATE / FRAME
-                        val band = when {
-                            frequency < 20 -> continue
-                            frequency < 250 -> 0
-                            frequency < 2000 -> 1
-                            frequency < 8000 -> 2
-                            else -> continue
-                        }
-                        // Parseval with Hann power correction, relative to PCM full scale.
-                        powers[band] += 2 * (real[bin] * real[bin] +
-                            imaginary[bin] * imaginary[bin]) / (FRAME * windowPower)
+                val values = DoubleArray(4)
+                for (bin in 1..FRAME / 2) {
+                    val frequency = bin.toDouble() * RATE / FRAME
+                    val band = when {
+                        frequency < 20 -> continue
+                        frequency < 250 -> 0
+                        frequency < 2000 -> 1
+                        frequency < 8000 -> 2
+                        else -> continue
                     }
-                    val bands = powers.map { 10 * log10(max(1e-12, it)) }
-                    main.post {
-                        if (current == generation) sink?.success(bands)
-                    }
+                    // Parseval with Hann power correction, relative to PCM full scale.
+                    values[band] += 2 * (real[bin] * real[bin] +
+                        imaginary[bin] * imaginary[bin]) / (FRAME * windowPower)
                 }
+                for (band in 0..2) values[band] = 10 * log10(max(1e-12, values[band]))
+
+                // Use the samples already read while the first window fills.
+                values[3] = loudnessDb ?: decibels(minSample, maxSample)
+                latest.set(Reading(current, values))
+                postLatest()
             }
         } catch (_: Exception) {
             main.post { fail(current) }
@@ -194,6 +248,13 @@ class SpectrumPlugin : EventChannel.StreamHandler {
             real.fill(0.0)
             imaginary.fill(0.0)
         }
+    }
+
+    private fun decibels(minSample: Int, maxSample: Int): Double {
+        // audio_streamer divided PCM by 32767. noise_meter used the mean
+        // absolute extrema scaled back up by 32768.
+        val amplitude = (abs(minSample) + abs(maxSample)) * 0.5
+        return 20 * log10(amplitude * (32768.0 / 32767.0))
     }
 
     /** In-place radix-2 FFT, no library or audio buffer on the platform channel. */
@@ -232,5 +293,6 @@ class SpectrumPlugin : EventChannel.StreamHandler {
     companion object {
         private const val RATE = 44100
         private const val FRAME = 1024
+        private const val LOUDNESS_WINDOW_SAMPLES = 6400
     }
 }

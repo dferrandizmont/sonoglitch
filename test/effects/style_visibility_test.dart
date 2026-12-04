@@ -212,65 +212,103 @@ const _levels = <String, AmbientState>{
 // 0.81 (intense) and 1.17 (maximum).
 const _minimumMae = 3.0;
 
+// Bleed only darkens, thins and recolours: it cannot brighten black, so on the
+// sparse spark scene (bright thin lines on black, 94% near-black) the whole-frame
+// mean stays lower. Only that style and scene are relaxed, and the sparks
+// themselves must still visibly change (more than 24 codes) at high noise.
+const _minimumMaeByStyleScene = {('bleed', 'fireworks'): 2.25};
+
+// Share of spark pixels (original luma above 48) that moved by more than 24
+// codes in any channel.
+double _sparkVisible(Uint8List a, Uint8List b) {
+  var sparks = 0;
+  var visible = 0;
+  for (var i = 0; i < a.length; i += 4) {
+    final luma = a[i] * 0.2126 + a[i + 1] * 0.7152 + a[i + 2] * 0.0722;
+    if (luma <= 48) continue;
+    sparks++;
+    for (var c = 0; c < 3; c++) {
+      if ((a[i + c] - b[i + c]).abs() > 24) {
+        visible++;
+        break;
+      }
+    }
+  }
+  return sparks == 0 ? 0 : visible / sparks;
+}
+
+const _minimumSparkVisible = {('bleed', 'fireworks'): 0.35};
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   for (final style in kStyles.where(
-    (s) => {'static', 'prism', 'tape'}.contains(s.id),
+    (s) => {'static', 'prism', 'tape', 'chladni', 'bleed'}.contains(s.id),
   )) {
-    test(
-      '${style.id}: recognisable at lively, intense and maximum controls',
-      () async {
-        final renderer = await EffectRenderer.load(style);
-        addTearDown(renderer.dispose);
-        final scenes = {
-          'lighthouse': await _lighthouse(),
-          'fireworks': await _fireworks(),
-        };
-        addTearDown(() {
-          for (final image in scenes.values) {
-            image.dispose();
-          }
-        });
-        for (final scene in scenes.entries) {
-          final original = await pixels(scene.value);
-          for (final level in _levels.entries) {
-            var mae = 0.0;
-            var visible = 0.0;
-            const times = [0.5, 1.25, 2.0, 3.3];
-            for (final time in times) {
-              final output = await renderer.renderToImage(
-                scene.value,
-                ambient: level.value,
-                time: time,
-              );
-              try {
-                final m = _metrics(original, await pixels(output));
-                mae += m.mae / times.length;
-                visible += m.visible / times.length;
-              } finally {
-                output.dispose();
-              }
-            }
-            // ignore: avoid_print
-            print(
-              'VIS ${style.id} ${scene.key} ${level.key}: '
-              'MAE=${mae.toStringAsFixed(2)} '
-              'visible>24=${(visible * 100).toStringAsFixed(2)}%',
+    test('${style.id}: recognisable at lively, intense and maximum controls', () async {
+      final renderer = await EffectRenderer.load(style);
+      addTearDown(renderer.dispose);
+      final scenes = {
+        'lighthouse': await _lighthouse(),
+        'fireworks': await _fireworks(),
+      };
+      addTearDown(() {
+        for (final image in scenes.values) {
+          image.dispose();
+        }
+      });
+      for (final scene in scenes.entries) {
+        final original = await pixels(scene.value);
+        for (final level in _levels.entries) {
+          var mae = 0.0;
+          var visible = 0.0;
+          var sparks = 0.0;
+          const times = [0.5, 1.25, 2.0, 3.3];
+          for (final time in times) {
+            final output = await renderer.renderToImage(
+              scene.value,
+              ambient: level.value,
+              time: time,
             );
-            if (level.key == 'neutral') {
-              expect(mae, lessThanOrEqualTo(1), reason: 'neutral is identity');
-            } else {
+            try {
+              final rendered = await pixels(output);
+              final m = _metrics(original, rendered);
+              sparks += _sparkVisible(original, rendered) / times.length;
+              mae += m.mae / times.length;
+              visible += m.visible / times.length;
+            } finally {
+              output.dispose();
+            }
+          }
+          // ignore: avoid_print
+          print(
+            'VIS ${style.id} ${scene.key} ${level.key}: '
+            'MAE=${mae.toStringAsFixed(2)} '
+            'visible>24=${(visible * 100).toStringAsFixed(2)}% '
+            'sparks>24=${(sparks * 100).toStringAsFixed(1)}%',
+          );
+          if (level.key == 'neutral') {
+            expect(mae, lessThanOrEqualTo(1), reason: 'neutral is identity');
+          } else {
+            expect(
+              mae,
+              greaterThanOrEqualTo(
+                _minimumMaeByStyleScene[(style.id, scene.key)] ?? _minimumMae,
+              ),
+              reason: '${style.id} ${scene.key} ${level.key} must stay visible',
+            );
+            final floor = _minimumSparkVisible[(style.id, scene.key)];
+            if (floor != null) {
               expect(
-                mae,
-                greaterThanOrEqualTo(_minimumMae),
+                sparks,
+                greaterThanOrEqualTo(floor),
                 reason:
-                    '${style.id} ${scene.key} ${level.key} must stay visible',
+                    '${style.id} ${scene.key} ${level.key}: sparks must change',
               );
             }
           }
         }
-      },
-    );
+      }
+    });
 
     test('${style.id}: visibility stays inside the damage and retention caps', () async {
       final renderer = await EffectRenderer.load(style);
@@ -301,6 +339,7 @@ void main() {
       var worstCorrupted = 0.0;
       var worstDark = 0.0;
       var worstPeak = 0;
+      var worstCase = '';
       for (final source in sources.entries) {
         final clean = await pixels(source.value);
         for (final state in states.entries) {
@@ -312,6 +351,9 @@ void main() {
             );
             try {
               final caps = _caps(clean, await pixels(output));
+              if (caps.corrupted > worstCorrupted) {
+                worstCase = '${source.key}/${state.key}/$time';
+              }
               worstCorrupted = math.max(worstCorrupted, caps.corrupted);
               worstDark = math.max(worstDark, caps.dark);
               worstPeak = math.max(worstPeak, caps.peak);
@@ -324,7 +366,8 @@ void main() {
       // ignore: avoid_print
       print(
         'CAP ${style.id}: damaged>96=${(worstCorrupted * 100).toStringAsFixed(2)}% '
-        'dark=${(worstDark * 100).toStringAsFixed(2)}% peak=$worstPeak',
+        'dark=${(worstDark * 100).toStringAsFixed(2)}% peak=$worstPeak '
+        '(worst damage: $worstCase)',
       );
       expect(worstCorrupted, lessThanOrEqualTo(0.20), reason: 'damaged area');
       expect(worstDark, lessThan(0.03), reason: 'introduced dark pixels');

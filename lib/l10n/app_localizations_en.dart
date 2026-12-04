@@ -277,6 +277,55 @@ class AppLocalizationsEn extends AppLocalizations {
   String get resultSave => 'Save';
 
   @override
+  String get burstSaveAll => 'Save all';
+
+  @override
+  String get burstAction => 'Burst';
+
+  @override
+  String burstFrameLabel(int index, int total) {
+    return 'Photo $index of $total';
+  }
+
+  @override
+  String get burstFramesLabel => 'Burst';
+
+  @override
+  String get burstTaking => 'Taking a burst…';
+
+  @override
+  String burstTakingCount(int shot, int total) {
+    return 'Taking photo $shot of $total…';
+  }
+
+  @override
+  String get burstSaving => 'Saving…';
+
+  @override
+  String burstHint(int count) {
+    return 'Hold the shutter for a burst of $count.';
+  }
+
+  @override
+  String get burstCaptureIncomplete => 'Some photos could not be taken.';
+
+  @override
+  String burstSaved(int saved) {
+    String _temp0 = intl.Intl.pluralLogic(
+      saved,
+      locale: localeName,
+      other: '$saved photos saved.',
+      one: '1 photo saved.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String burstSaveFailed(int saved, int total) {
+    return '$saved of $total saved. Tap Save all to retry the rest.';
+  }
+
+  @override
   String get resultShare => 'Share';
 
   @override
@@ -437,6 +486,22 @@ class AppLocalizationsEn extends AppLocalizations {
   String get intensityExtreme => 'Extreme';
 
   @override
+  String get sensorResponseTitle => 'Sensor response';
+
+  @override
+  String get sensorResponseSubtitle =>
+      'How fast the effect follows the room. It does not change how strong the effect is.';
+
+  @override
+  String get sensorResponseFast => 'Fast';
+
+  @override
+  String get sensorResponseNormal => 'Normal';
+
+  @override
+  String get sensorResponseSlow => 'Slow';
+
+  @override
   String viewfinderStyleButton(String name) {
     return 'Style: $name. Tap to choose';
   }
@@ -491,7 +556,20 @@ class AppLocalizationsEn extends AppLocalizations {
   String get styleDescThermal => 'Heat-camera colours and contours';
 
   @override
+  String get styleDescChladni =>
+      'Sand settles along the lines of a vibrating plate';
+
+  @override
+  String get styleDescBleed => 'Ink and colour run outwards from every edge';
+
+  @override
   String get styleDescPrism => 'Flowing warp that splits colours';
+
+  @override
+  String get styleDescMosaic => 'The photo rebuilt from glass tiles';
+
+  @override
+  String get styleDescKaleido => 'Mirrored wedges folding into a mandala';
 
   @override
   String get resultLayoutHintFull => 'Just the photo.';

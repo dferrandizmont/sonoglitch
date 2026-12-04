@@ -3,6 +3,7 @@ import 'dart:collection';
 import 'dart:math' as math;
 
 import 'clock.dart';
+import 'sensor_response.dart';
 import 'smoothed_value.dart';
 import 'spectrum_source.dart';
 import 'signature/signature_source.dart';
@@ -26,6 +27,17 @@ class SpectrumService {
       ? _signature.readings(clock())
       : const [SignatureReading(), SignatureReading(), SignatureReading()];
   final _bands = [_Band(60, 400), _Band(40, 250), _Band(30, 180)];
+
+  /// Sets how fast the three bands follow the sound of the place.
+  ///
+  /// Only the visual smoothing changes: the floors and ceilings the bands
+  /// learn keep their own time.
+  void setResponse(SensorResponse response) {
+    for (final band in _bands) {
+      band.smoother.timeScale = response.timeScale;
+    }
+  }
+
   StreamSubscription<SpectrumBands>? _subscription;
   Future<void> _cancellation = Future.value();
   int _generation = 0;
@@ -51,10 +63,9 @@ class SpectrumService {
 
   /// The raw readings that arrived since the last drain, in order.
   ///
-  /// Every native reading is delivered, so a burst between two ticks is not
-  /// collapsed into its last value: the tracker and the tilt filter see the
-  /// rise and the fall of a hit as they happened. The queue is emptied by the
-  /// call, and it is dropped with the session.
+  /// The tracker and tilt filter see each delivered reading between ticks.
+  /// Native input can coalesce readings when Android's main thread is busy.
+  /// The queue is emptied by the call, and it is dropped with the session.
   List<RawSpectrumReading> drainRawReadings() {
     if (_pending.isEmpty) return const [];
     final readings = _pending.toList(growable: false);

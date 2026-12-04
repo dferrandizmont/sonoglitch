@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'ambient_config.dart';
 import 'ambient_light_source.dart';
 import 'clock.dart';
+import 'sensor_response.dart';
 import 'smoothed_value.dart';
 
 /// Turns the light of the place into a 0..1 light level.
@@ -35,6 +36,11 @@ class LightService {
 
   /// The smoother applied to the light level.
   final SmoothedValue smoother;
+
+  /// Sets how fast the light level follows the place.
+  void setResponse(SensorResponse response) {
+    smoother.timeScale = response.timeScale;
+  }
 
   /// The clock used to measure the time between samples.
   final Clock clock;

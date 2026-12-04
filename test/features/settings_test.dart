@@ -25,6 +25,32 @@ void main() {
     return tester.widget<Switch>(toggle).value;
   }
 
+  test('the burst tip is remembered apart from the first-run tip', () async {
+    final store = InMemoryPreferencesStore();
+    final settings = AppSettings(store: store);
+    await settings.load();
+    expect(settings.burstTipSeen, isFalse);
+
+    await settings.setBurstTipSeen(true);
+    expect(settings.burstTipSeen, isTrue);
+    expect(settings.tipsSeen, isFalse);
+    expect(
+      await store.getBool(AppSettings.burstTipSeenKey, defaultValue: false),
+      isTrue,
+    );
+
+    final reloaded = AppSettings(store: store);
+    await reloaded.load();
+    expect(reloaded.burstTipSeen, isTrue);
+
+    // The first-run tip alone does not touch it, and Settings brings both back.
+    await reloaded.setTipsSeen(true);
+    expect(reloaded.burstTipSeen, isTrue);
+    await reloaded.resetTips();
+    expect(reloaded.tipsSeen, isFalse);
+    expect(reloaded.burstTipSeen, isFalse);
+  });
+
   test(
     'volume buttons default on and persist through SharedPreferences',
     () async {
@@ -293,7 +319,9 @@ void main() {
     expect(find.text('CAMERA'), findsOneWidget);
     expect(find.text('Photo quality'), findsOneWidget);
     expect(find.text('Intensity'), findsOneWidget);
+    await scrollTo(tester, 'Watermark');
     expect(find.text('Watermark'), findsOneWidget);
+    await scrollTo(tester, 'Auto shot: keep waiting');
     expect(find.text('Auto shot: keep waiting'), findsOneWidget);
 
     // The diagnostics and the report live in the section of the
@@ -383,6 +411,7 @@ void main() {
     final settings = AppSettings(store: InMemoryPreferencesStore());
     await settings.load();
     await pumpSettingsScreen(tester, settings);
+    await scrollTo(tester, 'Auto shot: keep waiting');
 
     expect(visibleSwitchValue(tester, 'Auto shot: keep waiting'), isFalse);
 
@@ -634,6 +663,7 @@ void main() {
     expect(settings.momentKeepArmed, isFalse);
 
     await pumpSettingsScreen(tester, settings);
+    await scrollTo(tester, 'Auto shot: keep waiting');
     expect(find.text('Auto shot: keep waiting'), findsOneWidget);
   });
 
@@ -643,6 +673,7 @@ void main() {
     await settings.load();
     await pumpSettingsScreen(tester, settings);
 
+    await scrollTo(tester, 'Auto shot: keep waiting');
     await tester.tap(
       find.widgetWithText(SwitchListTile, 'Auto shot: keep waiting'),
     );

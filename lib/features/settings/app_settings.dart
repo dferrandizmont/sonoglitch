@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 
 import '../../app_config.dart';
+import '../../ambient/sensor_response.dart';
 import '../../ambient/signal_intensity.dart';
 import '../../export/export_file_type.dart';
 import '../../export/export_layout.dart';
@@ -22,6 +23,9 @@ class AppSettings extends ChangeNotifier {
 
   /// Key of the flag that says the tip of the viewfinder was dismissed.
   static const String tipsSeenKey = 'settings.tipsSeen';
+
+  /// Key of the flag that says the burst tip was dismissed or used.
+  static const String burstTipSeenKey = 'settings.burstTipSeen';
 
   /// Key of the switch that keeps the moment mode armed.
   static const String momentKeepArmedKey = 'settings.momentKeepArmed';
@@ -104,6 +108,23 @@ class AppSettings extends ChangeNotifier {
     await store.setString(intensityKey, value.name);
   }
 
+  /// Key of how fast the effect follows the room.
+  static const sensorResponseKey = 'settings.sensorResponse';
+  SensorResponse _sensorResponse = SensorResponse.normal;
+
+  /// How fast the live signals follow the room, normal by default.
+  ///
+  /// It changes the time the signals take, never how strong the effect is.
+  SensorResponse get sensorResponse => _sensorResponse;
+
+  /// Remembers how fast the effect follows the room.
+  Future<void> setSensorResponse(SensorResponse value) async {
+    if (_sensorResponse == value) return;
+    _sensorResponse = value;
+    notifyListeners();
+    await store.setString(sensorResponseKey, value.name);
+  }
+
   static const contextLineKey = 'settings.contextLine';
   bool _contextLineEnabled = false;
   bool get contextLineEnabled => _contextLineEnabled;
@@ -153,6 +174,7 @@ class AppSettings extends ChangeNotifier {
   bool _watermarkEnabled = true;
   bool _diagnosticsEnabled = false;
   bool _tipsSeen = false;
+  bool _burstTipSeen = false;
   bool _momentKeepArmed = false;
   bool _loaded = false;
 
@@ -167,6 +189,13 @@ class AppSettings extends ChangeNotifier {
   /// The tip is shown until it is dismissed, so it is shown again after the
   /// settings bring it back.
   bool get tipsSeen => _tipsSeen;
+
+  /// Whether the one-time tip about the burst was dismissed, or the user
+  /// already took a burst.
+  ///
+  /// It is separate from [tipsSeen]: people who dismissed the first tip
+  /// before the burst existed still get to hear about it, once.
+  bool get burstTipSeen => _burstTipSeen;
 
   /// Whether the moment mode stays armed after every photo.
   ///
@@ -196,6 +225,7 @@ class AppSettings extends ChangeNotifier {
       defaultValue: AppConfig.debugBuild,
     );
     _tipsSeen = await store.getBool(tipsSeenKey, defaultValue: false);
+    _burstTipSeen = await store.getBool(burstTipSeenKey, defaultValue: false);
     _momentKeepArmed = await store.getBool(
       momentKeepArmedKey,
       defaultValue: false,
@@ -226,6 +256,9 @@ class AppSettings extends ChangeNotifier {
       (value) => value.name == intensity,
       orElse: () => SignalIntensity.normal,
     );
+    _sensorResponse = SensorResponse.fromName(
+      await store.getString(sensorResponseKey),
+    );
     _loaded = true;
     notifyListeners();
   }
@@ -254,8 +287,19 @@ class AppSettings extends ChangeNotifier {
     await store.setBool(tipsSeenKey, value);
   }
 
-  /// Shows the tip of the viewfinder again.
-  Future<void> resetTips() => setTipsSeen(false);
+  /// Remembers that the burst tip was dismissed or used.
+  Future<void> setBurstTipSeen(bool value) async {
+    if (_burstTipSeen == value) return;
+    _burstTipSeen = value;
+    notifyListeners();
+    await store.setBool(burstTipSeenKey, value);
+  }
+
+  /// Shows the tips of the viewfinder again.
+  Future<void> resetTips() async {
+    await setTipsSeen(false);
+    await setBurstTipSeen(false);
+  }
 
   /// Keeps the moment mode armed after every photo, or stops it.
   Future<void> setMomentKeepArmed(bool value) async {

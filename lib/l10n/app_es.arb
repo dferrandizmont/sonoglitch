@@ -131,6 +131,17 @@
   "resultShowProcessedTooltip": "Mostrar la foto procesada",
   "resultCompareTooltip": "Comparar con el original (o mantén pulsada la foto)",
   "resultSave": "Guardar",
+  "burstSaveAll": "Guardar todas",
+  "burstAction": "Ráfaga",
+  "burstFrameLabel": "Foto {index} de {total}",
+  "burstFramesLabel": "Ráfaga",
+  "burstTaking": "Haciendo una ráfaga…",
+  "burstTakingCount": "Haciendo la foto {shot} de {total}…",
+  "burstSaving": "Guardando…",
+  "burstHint": "Mantén el disparador para una ráfaga de {count}.",
+  "burstCaptureIncomplete": "No se han podido hacer todas las fotos.",
+  "burstSaved": "{saved, plural, one{1 foto guardada.} other{{saved} fotos guardadas.}}",
+  "burstSaveFailed": "{saved, plural, one{Se guardó {saved} de {total}} other{Se guardaron {saved} de {total}}}. Toca Guardar todas para reintentar las demás.",
   "resultShare": "Compartir",
   "resultRetake": "Repetir",
   "resultSaved": "Foto guardada en la galería.",
@@ -186,6 +197,11 @@
   "intensitySubtle": "Sutil",
   "intensityNormal": "Normal",
   "intensityExtreme": "Extrema",
+  "sensorResponseTitle": "Respuesta de los sensores",
+  "sensorResponseSubtitle": "Con qué rapidez el efecto sigue lo que pasa a tu alrededor. No cambia la fuerza del efecto.",
+  "sensorResponseFast": "Rápida",
+  "sensorResponseNormal": "Normal",
+  "sensorResponseSlow": "Lenta",
   "viewfinderStyleButton": "Estilo: {name}. Toca para elegir",
   "@viewfinderStyleButton": {
     "description": "Semantics label of the button that opens the sheet of the styles.",
@@ -256,9 +272,25 @@
   "@styleDescThermal": {
     "description": "One-line description of the Thermal style."
   },
+  "styleDescChladni": "La arena dibuja las líneas de una placa que vibra",
+  "@styleDescChladni": {
+    "description": "One-line description of the Chladni style."
+  },
+  "styleDescBleed": "La tinta y el color se escurren desde los bordes",
+  "@styleDescBleed": {
+    "description": "One-line description of the Bleed style."
+  },
   "styleDescPrism": "Deformación fluida que separa colores",
   "@styleDescPrism": {
     "description": "One-line description of the Prism style."
+  },
+  "styleDescMosaic": "La foto rehecha con teselas de cristal",
+  "@styleDescMosaic": {
+    "description": "One-line description of the Mosaic style."
+  },
+  "styleDescKaleido": "Cuñas de espejo que forman un mandala",
+  "@styleDescKaleido": {
+    "description": "One-line description of the Kaleido style."
   },
   "resultLayoutHintFull": "Solo la foto.",
   "@resultLayoutHintFull": {

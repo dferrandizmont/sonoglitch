@@ -29,6 +29,7 @@ class SmoothedValue {
   final Duration _attack;
   final Duration _release;
   double _value;
+  double _timeScale = 1;
 
   /// The current smoothed value.
   double get value => _value;
@@ -38,6 +39,20 @@ class SmoothedValue {
 
   /// The time constant used for falling values.
   Duration get release => _release;
+
+  /// Multiplier of both time constants, 1 by default.
+  ///
+  /// The smoothing is a function of the elapsed time, so a longer or a
+  /// shorter time constant keeps it independent of the frame rate. At 1 the
+  /// arithmetic is the one of a smoother without a scale.
+  double get timeScale => _timeScale;
+
+  set timeScale(double value) {
+    if (!value.isFinite || value <= 0) {
+      throw ArgumentError.value(value, 'timeScale', 'must be positive');
+    }
+    _timeScale = value;
+  }
 
   /// Feeds a new [target] sample and returns the smoothed value.
   ///
@@ -49,7 +64,10 @@ class SmoothedValue {
     final tau = target >= _value ? _attack : _release;
     final micros = elapsed.inMicroseconds;
     if (micros <= 0) return _value;
-    final alpha = 1 - math.exp(-micros / tau.inMicroseconds);
+    final tauMicros = _timeScale == 1
+        ? tau.inMicroseconds
+        : tau.inMicroseconds * _timeScale;
+    final alpha = 1 - math.exp(-micros / tauMicros);
     _value += (target - _value) * alpha;
     return _value;
   }

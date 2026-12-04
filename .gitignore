@@ -65,3 +65,4 @@ key.properties
 
 # QA evidence (screenshots, logs) is regenerable; the reports are versioned.
 qa/*/evidence/
+qa/*/layer0-*/

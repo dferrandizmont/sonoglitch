@@ -12,6 +12,8 @@ class ResultToolbar extends StatelessWidget {
     required this.onRetake,
     required this.onShare,
     required this.onSave,
+    this.onSaveAll,
+    this.savingAll = false,
     this.retakeLabel,
     this.retakeIcon = Icons.replay,
   });
@@ -25,6 +27,10 @@ class ResultToolbar extends StatelessWidget {
   final VoidCallback onRetake;
   final VoidCallback onShare;
   final VoidCallback onSave;
+  final VoidCallback? onSaveAll;
+
+  /// Whether Save all is running: its button shows the progress.
+  final bool savingAll;
 
   /// What the first button says; "Retake" when null.
   final String? retakeLabel;
@@ -48,8 +54,12 @@ class ResultToolbar extends StatelessWidget {
           child: LayoutBuilder(
             builder: (context, constraints) {
               final scale = MediaQuery.textScalerOf(context).scale(1);
-              final stacked = constraints.maxWidth / scale < 220;
-              final verticalIcons = !stacked && constraints.maxWidth < 340;
+              final stacked =
+                  constraints.maxWidth / scale <
+                  (onSaveAll == null ? 220 : 280);
+              final verticalIcons =
+                  !stacked &&
+                  constraints.maxWidth < (onSaveAll == null ? 340 : 420);
               final actions = [
                 TextButton(
                   onPressed: busy ? null : onRetake,
@@ -82,6 +92,23 @@ class ResultToolbar extends StatelessWidget {
                     verticalIcons,
                   ),
                 ),
+                if (onSaveAll != null)
+                  OutlinedButton(
+                    onPressed: ready ? onSaveAll : null,
+                    style: _actionStyle(context),
+                    child: savingAll
+                        ? _actionContent(
+                            null,
+                            l10n.burstSaving,
+                            verticalIcons,
+                            leading: const _SavingIndicator(),
+                          )
+                        : _actionContent(
+                            Icons.collections_outlined,
+                            l10n.burstSaveAll,
+                            verticalIcons,
+                          ),
+                  ),
               ];
               if (stacked) {
                 return Column(
@@ -113,14 +140,20 @@ class ResultToolbar extends StatelessWidget {
     );
   }
 
-  Widget _actionContent(IconData icon, String label, bool vertical) {
+  Widget _actionContent(
+    IconData? icon,
+    String label,
+    bool vertical, {
+    Widget? leading,
+  }) {
     final text = Text(label, textAlign: TextAlign.center);
+    final glyph = leading ?? Icon(icon);
     if (vertical) {
       return Column(
         mainAxisSize: MainAxisSize.min,
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Icon(icon),
+          glyph,
           const SizedBox(height: AppTheme.spaceXs),
           text,
         ],
@@ -130,7 +163,7 @@ class ResultToolbar extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
-        Icon(icon),
+        glyph,
         const SizedBox(width: AppTheme.spaceSm),
         Flexible(child: text),
       ],
@@ -152,5 +185,29 @@ class ResultToolbar extends StatelessWidget {
     animationDuration: MediaQuery.disableAnimationsOf(context)
         ? Duration.zero
         : AppTheme.pressDuration,
+  );
+}
+
+/// The progress of Save all, the size of the icons of the other buttons.
+///
+/// With reduced motion it is a still glyph: no ticker runs.
+class _SavingIndicator extends StatelessWidget {
+  const _SavingIndicator();
+
+  static const double _size = 24;
+
+  @override
+  Widget build(BuildContext context) => SizedBox.square(
+    key: const ValueKey('res-save-all-progress'),
+    dimension: _size,
+    child: MediaQuery.disableAnimationsOf(context)
+        ? const Icon(Icons.hourglass_empty, color: AppTheme.accent)
+        : const Padding(
+            padding: EdgeInsets.all(AppTheme.spaceXs),
+            child: CircularProgressIndicator(
+              strokeWidth: 2,
+              color: AppTheme.accent,
+            ),
+          ),
   );
 }

@@ -83,7 +83,9 @@ la `1.0.0` es la primera versión normal.
 | 30-nov-2026 | Google Play (prueba abierta) | 1.0.0 | 27 | `08a8d30` | El mismo AAB de la build 27 | Aprobada por Google y publicada (publicación gestionada desactivada); la ficha pública muestra «Descargar» | — |
 | 30-nov-2026 | Google Play (producción) | 1.0.0 | 27 | `08a8d30` | El mismo AAB de la build 27, promocionado desde la prueba abierta con la API (100 %); países de producción iguales que la prueba abierta, más el resto del mundo; clave de firma de Play `B6:3C…5A:49` (la nuestra) | Aprobada y publicada el mismo día | — |
 | 03-dic-2026 | Google Play (producción) | 1.0.1 | 28 | `bf43c8e` | AAB de la build 28 (SHA-256 `afbd519f…`), compilado en local, clave de subida; subido con `play-upload.py` (`--status completed`) | Aprobada y publicada el mismo día | `mapping.txt` y símbolos nativos subidos |
-| 03-dic-2026 | Google Play (producción) | 1.1.0 | 29 | `e4f046a` | AAB de la build 29 (SHA-256 `9931603b…`), compilado en local, clave de subida; subido con `play-upload.py` (`--status completed`) | En revisión | `mapping.txt` y símbolos nativos subidos |
+| 03-dic-2026 | Google Play (producción) | 1.1.0 | 29 | `e4f046a` | AAB de la build 29 (SHA-256 `9931603b…`), compilado en local, clave de subida; subido con `play-upload.py` (`--status completed`) | Publicada (03-dic-2026) | `mapping.txt` y símbolos nativos subidos |
+| 04-dic-2026 | Google Play (prueba interna) | 1.2.0 | 30 | `3f05017` | AAB de la build 30 (SHA-256 `beda43ac…`), compilado en local, clave de subida; subido con `play-upload.py` (`--track internal --status completed`) | Publicada | `mapping.txt` y símbolos nativos subidos |
+| 04-dic-2026 | Google Play (producción) | 1.2.0 | 30 | `3f05017` | El mismo AAB de la build 30, creado en producción desde la API (`create_release`, versionCode 30) tras el PASS de iOS | Publicada (04-dic-2026) | — |
 
 Todavía no hay ninguna subida a TestFlight. El AAB de la build 19 se compiló en local con la clave de subida
 (27-oct-2026, commit `de7defc`) y **no se subió**: quedó obsoleto. Los símbolos nativos van dentro del AAB

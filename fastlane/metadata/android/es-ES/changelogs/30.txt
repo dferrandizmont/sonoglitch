@@ -1,0 +1,1 @@
+Novedades: mantén pulsado el disparador para una ráfaga de 4 fotos y elige la mejor. Tres estilos nuevos: Mosaic, Chladni y Bleed. Ajustes: elige lo rápido que el efecto sigue a la habitación (Respuesta de los sensores).

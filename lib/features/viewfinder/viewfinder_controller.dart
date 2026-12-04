@@ -9,17 +9,27 @@ import 'package:flutter/widgets.dart';
 import '../../ambient/ambient_controller.dart';
 import '../../ambient/ambient_state.dart';
 import '../../ambient/context_sensors.dart';
+import '../../app_config.dart';
+import '../../camera/burst_cache.dart';
 import '../../camera/camera_service.dart';
 import '../../camera/volume_keys.dart';
 import '../../debug/capture_metrics.dart';
 import '../../debug/debug_log.dart';
 import '../../effects/animation_clock.dart';
+import '../../effects/style_definition.dart';
 import '../../export/export_layout.dart';
 import '../../export/export_quality.dart';
 import '../../features/result/capture_result.dart';
 import '../../features/settings/app_settings.dart';
 import '../../features/styles/style_controller.dart';
 import 'moment_detector.dart';
+
+typedef _FrozenShot = ({
+  double time,
+  StyleDefinition style,
+  AmbientState ambient,
+  Future<ExportContext?> context,
+});
 
 /// What the viewfinder controller needs from the screen that shows it.
 ///
@@ -47,6 +57,12 @@ abstract class ViewfinderHost {
 
   /// Opens the result with [result] and waits until it is closed.
   Future<void> pushResult(CaptureResult result);
+
+  /// Opens the burst frames and waits until the result is closed.
+  Future<void> pushBurstResult(
+    List<CaptureResult> results, {
+    required bool incomplete,
+  });
 }
 
 /// The logic of the camera screen: capture, self-timer, auto shot, volume
@@ -66,7 +82,9 @@ class ViewfinderController {
     required this.clock,
     this.contextSensors = const ContextSensors(),
     this.volumeKeys,
-  });
+    this.burstEnabled = kBurstEnabled,
+    BurstCache Function()? burstCache,
+  }) : _burstCache = burstCache ?? BurstCache.new;
 
   /// The camera and the live frames.
   final CameraService camera;
@@ -97,6 +115,8 @@ class ViewfinderController {
 
   /// Hardware shutter input, when the test brings its own.
   final VolumeKeys? volumeKeys;
+  final bool burstEnabled;
+  final BurstCache Function() _burstCache;
 
   late final VolumeKeys _volumeKeys;
   late final bool _ownsVolumeKeys;
@@ -112,6 +132,8 @@ class ViewfinderController {
   String _cameraError = '';
   bool _captureFailed = false;
   bool _capturing = false;
+  bool _keepBurstClock = false;
+  int _burstShot = 0;
 
   /// Whether the camera is being switched: the lens that the shutter and the
   /// controls would talk to is going away.
@@ -133,12 +155,17 @@ class ViewfinderController {
 
   /// The seconds the running countdown started from.
   int _countdownTotal = 0;
+  bool _countdownBurst = false;
 
   /// Whether the camera never takes a photo while nobody is looking at it.
   bool get viewfinderActive => _appActive && _routeVisible;
 
   /// Whether a photo is being taken.
   bool get capturing => _capturing;
+
+  /// How many photos of the running burst have been started; 0 when no burst
+  /// is running. It only mirrors the camera, for the screen to draw.
+  int get burstShot => _burstShot;
 
   /// Whether the self-timer is counting down to a photo.
   bool get counting => _countdownRemaining != null;
@@ -380,7 +407,7 @@ class ViewfinderController {
   void _syncClock() {
     final shouldRun = _previewReady && viewfinderActive;
     _previewActivity.value = shouldRun;
-    if (shouldRun) {
+    if (shouldRun || (_keepBurstClock && viewfinderActive)) {
       clock.start();
       return;
     }
@@ -482,20 +509,26 @@ class ViewfinderController {
   /// With the self-timer off it takes the photo at once. With the timer on it
   /// starts the countdown, and a second press during the countdown cancels it.
   /// The auto shot does not come through here, so the timer never delays it.
-  void pressShutter() {
+  void pressShutter() => _pressShutter(burst: false);
+
+  void pressBurst() {
+    if (burstEnabled) _pressShutter(burst: true);
+  }
+
+  void _pressShutter({required bool burst}) {
     if (counting) {
       cancelCountdown();
       return;
     }
     final seconds = settings.selfTimer.seconds;
     if (seconds <= 0) {
-      unawaited(capturePhoto());
+      unawaited(_capture(burst: burst));
       return;
     }
-    _startCountdown(seconds);
+    _startCountdown(seconds, burst: burst);
   }
 
-  void _startCountdown(int seconds) {
+  void _startCountdown(int seconds, {required bool burst}) {
     if (_capturing ||
         _flipping ||
         camera.isRecoveringCapture ||
@@ -507,6 +540,7 @@ class ViewfinderController {
     // ends, in [capturePhoto], exactly as for a shutter without timer.
     _countdownTotal = seconds;
     _countdownRemaining = seconds;
+    _countdownBurst = burst;
     _countdownTimer?.cancel();
     _countdownTimer = Timer.periodic(const Duration(seconds: 1), _onCountdown);
     unawaited(_tick());
@@ -538,8 +572,9 @@ class ViewfinderController {
       host.notify();
       return;
     }
+    final burst = _countdownBurst;
     cancelCountdown(rebuild: false);
-    unawaited(capturePhoto());
+    unawaited(_capture(burst: burst));
   }
 
   /// Stops the countdown without taking a photo.
@@ -552,6 +587,7 @@ class ViewfinderController {
     if (_countdownRemaining == null) return;
     _countdownRemaining = null;
     _countdownTotal = 0;
+    _countdownBurst = false;
     if (rebuild && host.mounted) host.notify();
   }
 
@@ -565,7 +601,9 @@ class ViewfinderController {
   }
 
   /// Takes a picture and opens it in the result screen.
-  Future<void> capturePhoto() async {
+  Future<void> capturePhoto() => _capture(burst: false);
+
+  Future<void> _capture({required bool burst}) async {
     if (_capturing ||
         _flipping ||
         counting ||
@@ -582,54 +620,23 @@ class ViewfinderController {
       // The shot is confirmed with a short flash and a tap in the hand.
       host.flashCapture();
       unawaited(_haptic());
-      // The time of the animation is read at the shutter, so the still shows
-      // the same frame of the animation that the preview was showing.
-      final time = animationTime;
-      // The preview keeps its renderer while another style loads.
-      final style = styles.renderer?.style ?? styles.style;
-      final contextSample = settings.contextLineEnabled
-          ? contextSensors.sample(dateTime: DateTime.now())
-          : Future<ExportContext?>.value();
-      final previewSnapshot = ambient.snapshot(
-        const Duration(milliseconds: 1500),
-      );
+      if (burst) {
+        await _captureBurst();
+        return;
+      }
+      final frozen = _freezeShot();
       final still = await camera.captureStill(deferDecode: true);
       if (still == null) {
         throw StateError('The camera did not return a picture');
       }
-      final transform = still.transform;
-      final snapshot = previewSnapshot.forPhotoTurns(
-        transform?.quarterTurns ?? 0,
-        mirrorX: transform?.mirrorPreview ?? false,
-      );
-      capture.update(
-        ambient: snapshot,
-        takeMs: still.timings.takeMs,
-        decodeMs: still.timings.decodeMs,
-        animationTime: time,
-      );
+      final snapshot = _photoSnapshot(still, frozen);
 
       final source = still.source;
       if (source != null) {
-        final exportContext = await contextSample;
+        final exportContext = await frozen.context;
         if (!host.mounted) return;
-        final quality = settings.exportQuality;
         await host.pushResult(
-          CaptureResult.source(
-            source: source,
-            quality: quality,
-            render: (image, maxSide) => styles.renderStill(
-              image,
-              ambient: snapshot,
-              time: time,
-              maxSide: maxSide,
-              style: style,
-            ),
-            ambient: snapshot,
-            time: time,
-            context: exportContext,
-            styleId: style.id,
-          ),
+          _sourceResult(still, frozen, snapshot, exportContext),
         );
         return;
       }
@@ -640,11 +647,11 @@ class ViewfinderController {
         rendered = await styles.renderStill(
           still.image,
           ambient: snapshot,
-          time: time,
+          time: frozen.time,
           maxSide: settings.exportQuality == ExportQuality.standard
               ? 2048
               : 4096,
-          style: style,
+          style: frozen.style,
         );
       } finally {
         // The picture of the camera belongs to the capture, not to the
@@ -656,7 +663,7 @@ class ViewfinderController {
             .toDouble(),
       );
 
-      final exportContext = await contextSample;
+      final exportContext = await frozen.context;
       if (!host.mounted) {
         rendered.dispose();
         return;
@@ -666,7 +673,7 @@ class ViewfinderController {
           rendered: rendered,
           ambient: snapshot,
           context: exportContext,
-          styleId: style.id,
+          styleId: frozen.style.id,
         ),
       );
     } catch (error, stackTrace) {
@@ -683,6 +690,97 @@ class ViewfinderController {
         syncVolumeKeys();
       }
     }
+  }
+
+  _FrozenShot _freezeShot() => (
+    time: animationTime,
+    // The preview keeps its renderer while another style loads.
+    style: styles.renderer?.style ?? styles.style,
+    context: settings.contextLineEnabled
+        ? contextSensors.sample(dateTime: DateTime.now())
+        : Future<ExportContext?>.value(),
+    ambient: ambient.snapshot(const Duration(milliseconds: 1500)),
+  );
+
+  AmbientState _photoSnapshot(StillCapture still, _FrozenShot frozen) {
+    final transform = still.transform;
+    final snapshot = frozen.ambient.forPhotoTurns(
+      transform?.quarterTurns ?? 0,
+      mirrorX: transform?.mirrorPreview ?? false,
+    );
+    capture.update(
+      ambient: snapshot,
+      takeMs: still.timings.takeMs,
+      decodeMs: still.timings.decodeMs,
+      animationTime: frozen.time,
+    );
+    return snapshot;
+  }
+
+  CaptureResult _sourceResult(
+    StillCapture still,
+    _FrozenShot frozen,
+    AmbientState snapshot,
+    ExportContext? context,
+  ) => CaptureResult.source(
+    source: still.source!,
+    quality: settings.exportQuality,
+    render: (image, maxSide) => styles.renderStill(
+      image,
+      ambient: snapshot,
+      time: frozen.time,
+      maxSide: maxSide,
+      style: frozen.style,
+    ),
+    ambient: snapshot,
+    time: frozen.time,
+    context: context,
+    styleId: frozen.style.id,
+  );
+
+  Future<void> _captureBurst() async {
+    final cache = _burstCache();
+    // Keep advancing the preview time between exposures while the live
+    // stream is temporarily stopped.
+    _keepBurstClock = _previewReady;
+    try {
+      final burst = await camera.captureBurst(
+        cache: cache,
+        freeze: _freezeBurstShot,
+      );
+      if (!host.mounted || !viewfinderActive || !host.routeIsCurrent) return;
+      _captureFailed = burst.timedOut;
+      final results = <CaptureResult>[];
+      for (final frame in burst.frames) {
+        results.add(
+          _sourceResult(
+            frame.still,
+            frame.frozen,
+            _photoSnapshot(frame.still, frame.frozen),
+            await frame.frozen.context,
+          ),
+        );
+      }
+      if (host.mounted && viewfinderActive && host.routeIsCurrent) {
+        await host.pushBurstResult(results, incomplete: burst.timedOut);
+      }
+    } finally {
+      _keepBurstClock = false;
+      _burstShot = 0;
+      if (host.mounted) _syncClock();
+      await cache.dispose();
+    }
+  }
+
+  /// [_freezeShot] for one frame of a burst, which also tells the screen which
+  /// shot is being taken. The first shot was already confirmed by [_capture].
+  _FrozenShot _freezeBurstShot() {
+    final shot = ++_burstShot;
+    if (host.mounted) {
+      if (shot > 1) host.flashCapture();
+      host.notify();
+    }
+    return _freezeShot();
   }
 
   /// The tap in the hand that confirms the shot.

@@ -1,9 +1,12 @@
 import 'dart:async';
 
 import 'package:camera/camera.dart';
+// ignore: depend_on_referenced_packages
+import 'package:camera_platform_interface/camera_platform_interface.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sonoglitch/ambient/light_service.dart';
+import 'package:sonoglitch/camera/burst_camera_device.dart';
 import 'package:sonoglitch/camera/camera_device.dart';
 import 'package:sonoglitch/camera/camera_service.dart';
 import 'package:sonoglitch/debug/debug_log.dart';
@@ -63,8 +66,76 @@ class _DelayedAnalyzerController extends CameraController {
 // Canceled generations must never inspect or convert the image.
 class _UnusedImage extends Fake implements CameraImage {}
 
+class _StalledInitialization extends CameraPlatform {
+  final started = Completer<void>();
+  final initialize = Completer<void>();
+  final events = StreamController<CameraInitializedEvent>.broadcast();
+  final disposed = <int>[];
+  final locked = <int>[];
+
+  @override
+  Future<int> createCamera(
+    CameraDescription cameraDescription,
+    ResolutionPreset? resolutionPreset, {
+    bool enableAudio = false,
+  }) async {
+    expect(resolutionPreset, ResolutionPreset.max);
+    expect(enableAudio, isFalse);
+    return 17;
+  }
+
+  @override
+  Stream<CameraInitializedEvent> onCameraInitialized(int cameraId) =>
+      events.stream;
+
+  @override
+  Future<void> initializeCamera(
+    int cameraId, {
+    ImageFormatGroup imageFormatGroup = ImageFormatGroup.unknown,
+  }) {
+    started.complete();
+    return initialize.future;
+  }
+
+  @override
+  Future<void> lockCaptureOrientation(
+    int cameraId,
+    DeviceOrientation orientation,
+  ) async {
+    locked.add(cameraId);
+  }
+
+  @override
+  Future<void> dispose(int cameraId) async => disposed.add(cameraId);
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+
+  test(
+    'burst device releases its native handle during initialization',
+    () async {
+      final previous = CameraPlatform.instance;
+      final platform = _StalledInitialization();
+      CameraPlatform.instance = platform;
+      addTearDown(() async {
+        CameraPlatform.instance = previous;
+        await platform.events.close();
+      });
+      final device = BurstCameraDevice(_description);
+      final opening = device.initialize();
+      await platform.started.future;
+      expect(platform.events.hasListener, isTrue);
+      await device.dispose();
+      expect(platform.initialize.isCompleted, isFalse);
+      expect(platform.disposed, [17]);
+      platform.initialize.complete();
+      await opening;
+      expect(platform.events.hasListener, isFalse);
+      expect(platform.locked, isEmpty);
+      expect(platform.disposed, [17]);
+    },
+  );
 
   test(
     'stop waits for late analyzer installation and clears it afterwards',

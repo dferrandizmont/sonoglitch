@@ -65,4 +65,14 @@ void main() {
     final removed = await removeStaleTemporaryFiles(directory: missing);
     expect(removed, 0);
   });
+
+  test('the next launch removes even fresh burst originals', () async {
+    final now = DateTime(2026, 10, 24, 12);
+    final original = write('${burstFilePrefix}1.jpg', now);
+    final export = write('${temporaryFilePrefix}1.png', now);
+
+    expect(await removeStaleTemporaryFiles(directory: directory, now: now), 1);
+    expect(original.existsSync(), isFalse);
+    expect(export.existsSync(), isTrue);
+  });
 }

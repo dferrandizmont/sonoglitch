@@ -210,7 +210,10 @@ class MomentDetector {
   /// single clap is loud even when the place is quiet.
   static double instantaneousLevel(AmbientState state) {
     final burst = state.burst ?? 0;
-    return burst > state.noise ? burst : state.noise;
+    // The detector never follows the sensor response: it reads the level
+    // that has the time constants of before the setting existed.
+    final noise = state.detectionNoise ?? state.noise;
+    return burst > noise ? burst : noise;
   }
 
   /// Whether the detector is still waiting for the cooldown to pass.

@@ -122,7 +122,7 @@ Future<ViewfinderHarness> pumpViewfinder(
   PhotoPicker? photoPicker,
 }) async {
   final log = DebugLog();
-  final noise = NoiseService(decibelStream: const Stream<double>.empty());
+  final noise = NoiseService(decibelStream: Stream<double>.multi((_) {}));
   final motion = MotionService(
     samples: const Stream<AccelSample>.empty(),
     gyroSamples: const Stream<AccelSample>.empty(),
@@ -230,7 +230,7 @@ Future<void> pumpSettingsScreen(
   final controller =
       ambient ??
       AmbientController(
-        noise: NoiseService(decibelStream: const Stream<double>.empty()),
+        noise: NoiseService(decibelStream: Stream<double>.multi((_) {})),
         motion: MotionService(
           samples: const Stream<AccelSample>.empty(),
           gyroSamples: const Stream<AccelSample>.empty(),

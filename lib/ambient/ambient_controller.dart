@@ -11,6 +11,7 @@ import 'clock.dart';
 import 'light_service.dart';
 import 'motion_service.dart';
 import 'noise_service.dart';
+import 'sensor_response.dart';
 import 'signal_intensity.dart';
 import 'screenshot_values.dart';
 import 'signature/signature_controller.dart';
@@ -163,6 +164,25 @@ class AmbientController extends ValueNotifier<AmbientState> {
     tick();
   }
 
+  SensorResponse _sensorResponse = SensorResponse.normal;
+
+  /// How fast the live signals follow the place.
+  SensorResponse get sensorResponse => _sensorResponse;
+
+  /// Sets how fast the sound, the movement and the light follow the place.
+  ///
+  /// Only the time the signals take changes, never their strength. The
+  /// samples already in the history stay as they are, so a photo is not
+  /// affected by a change made before it.
+  void setSensorResponse(SensorResponse response) {
+    if (_sensorResponse == response) return;
+    _sensorResponse = response;
+    noise.setResponse(response);
+    motion.setResponse(response);
+    light.setResponse(response);
+    spectrum.setResponse(response);
+  }
+
   bool _manual = false;
   double _manualNoise = 0;
   double _manualLight = 0.5;
@@ -289,6 +309,7 @@ class AmbientController extends ValueNotifier<AmbientState> {
     gyroMotion: motion.gyroLevel,
     accelMotion: motion.accelLevel,
     rawGyro: motion.rawGyro,
+    detectionNoise: intensity.apply(noise.detectionLevel),
   );
 
   /// The state of the values set by hand.

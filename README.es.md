@@ -13,9 +13,10 @@
 
 Sonoglitch es una cámara gratuita y de código abierto que deja que el entorno
 dé forma a la foto. El nivel de sonido del micrófono, la luz del entorno y el
-movimiento de la escena y del móvil alimentan un fragment shader en vivo: seis
+movimiento de la escena y del móvil alimentan un fragment shader en vivo: nueve
 estilos convierten esas tres lecturas en roturas digitales, ruido de cinta,
-resplandor de fósforo, ondas, mapas de calor o dispersión prismática. Haz una
+resplandor de fósforo, ondas, mapas de calor, dispersión prismática, teselas de
+cristal, arena que vibra o tinta que se corre. Haz una
 foto, elige el recorte y la composición, y guárdala en la galería o compártela.
 
 **Gratis · Sin anuncios · Sin cuentas · Funciona sin conexión · Código abierto**
@@ -47,11 +48,11 @@ dos actualiza a la otra. Las versiones anteriores a la 1.0.0 (y la app de prueba
 ## Capturas
 
 <p>
-  <a href="docs/readme/es/01-prism-live.png"><img src="docs/readme/es/01-prism-live.png" width="19%" alt="Visor en directo con el estilo Prism"></a>
-  <a href="docs/readme/es/02-thermal-live.png"><img src="docs/readme/es/02-thermal-live.png" width="19%" alt="Visor en directo con el estilo Thermal"></a>
-  <a href="docs/readme/es/03-ripple-live.png"><img src="docs/readme/es/03-ripple-live.png" width="19%" alt="Visor en directo con el estilo Ripple"></a>
-  <a href="docs/readme/es/04-result-full.png"><img src="docs/readme/es/04-result-full.png" width="19%" alt="Pantalla de resultado con la composición Full"></a>
-  <a href="docs/readme/es/05-result-sound-strip.png"><img src="docs/readme/es/05-result-sound-strip.png" width="19%" alt="Pantalla de resultado con la composición Sound strip"></a>
+  <a href="docs/readme/es/01-prism-live.png"><img src="docs/readme/es/01-prism-live.png" width="19%" alt="Visor en directo con el estilo Prism sobre fuegos artificiales, con los botones de linterna, zoom y temporizador a un lado"></a>
+  <a href="docs/readme/es/02-mosaic-live.png"><img src="docs/readme/es/02-mosaic-live.png" width="19%" alt="Visor en directo con el estilo Mosaic, teselas de cristal sobre un muro de grafiti de colores, con la cuadrícula de tercios activada"></a>
+  <a href="docs/readme/es/03-chladni-live.png"><img src="docs/readme/es/03-chladni-live.png" width="19%" alt="Visor en directo con el estilo Chladni, líneas de arena sobre un faro"></a>
+  <a href="docs/readme/es/04-bleed-live.png"><img src="docs/readme/es/04-bleed-live.png" width="19%" alt="Visor en directo con el estilo Bleed, tinta y color que se escurren desde los bordes de unos paraguas colgados"></a>
+  <a href="docs/readme/es/05-burst-live.png"><img src="docs/readme/es/05-burst-live.png" width="19%" alt="Visor durante una ráfaga de un perro corriendo: un anillo alrededor del disparador cuenta las fotos, con el temporizador de 3 s"></a>
 </p>
 
 Pulsa una captura para ampliarla.
@@ -60,9 +61,11 @@ Pulsa una captura para ampliarla.
 <summary>Más capturas</summary>
 
 <p>
-  <a href="docs/readme/es/06-result-poster.png"><img src="docs/readme/es/06-result-poster.png" width="19%" alt="Pantalla de resultado con la composición Poster"></a>
-  <a href="docs/readme/es/07-before-after.png"><img src="docs/readme/es/07-before-after.png" width="19%" alt="Pantalla de la foto mostrando la original, sin el efecto, para compararla con la procesada"></a>
-  <a href="docs/readme/es/08-landscape-result.png"><img src="docs/readme/es/08-landscape-result.png" width="19%" alt="Resultado de una foto en horizontal"></a>
+  <a href="docs/readme/es/06-result-burst.png"><img src="docs/readme/es/06-result-burst.png" width="19%" alt="Pantalla de resultado de una ráfaga de un perro corriendo con los cuatro fotogramas para elegir y el botón Guardar todas"></a>
+  <a href="docs/readme/es/07-result-sound-strip.png"><img src="docs/readme/es/07-result-sound-strip.png" width="19%" alt="Pantalla de resultado con la composición Banda de sonido: bajo la foto, una banda con las lecturas de sonido, luz y movimiento y el espectro"></a>
+  <a href="docs/readme/es/08-landscape-result.png"><img src="docs/readme/es/08-landscape-result.png" width="19%" alt="Resultado de una foto horizontal con el estilo Bleed y la composición Póster"></a>
+  <a href="docs/readme/es/09-settings.png"><img src="docs/readme/es/09-settings.png" width="19%" alt="Ajustes con Calidad de foto, Intensidad y Respuesta de los sensores"></a>
+  <a href="docs/readme/es/10-import-photo.png"><img src="docs/readme/es/10-import-photo.png" width="19%" alt="Pantalla Importar foto con una foto de la galería, los deslizadores de Ruido, Luz y Movimiento y la fila de estilos"></a>
 </p>
 </details>
 
@@ -73,9 +76,9 @@ el movimiento cuánto se mueve la imagen y las estelas que deja. Cada estilo
 usa esas tres lecturas a su manera, y el efecto está acotado, así que el sujeto
 sigue siendo reconocible.
 
-- **Seis estilos.** Static, Tape, Phosphor, Ripple, Thermal y Prism.
+- **Nueve estilos.** Static, Tape, Phosphor, Chladni, Ripple, Thermal, Bleed, Mosaic y Prism.
 - **Visor en directo.** El efecto ya está sobre la imagen; el botón de estilo o un deslizamiento lo cambian. El panel de estilos ofrece también **Al azar** y **Según el lugar**, que elige un estilo para el ambiente y te dice por qué.
-- **Disparo auto.** La cámara hace la foto cuando el sonido supera un umbral tras un segundo de calma, o cuando la escena da un salto. En Android también puedes hacer la foto con los botones de volumen (Ajustes > Botones de volumen).
+- **Disparo auto y ráfaga.** La cámara hace la foto cuando el sonido supera un umbral tras un segundo de calma, o cuando la escena da un salto. Mantén el disparador para una ráfaga de cuatro fotos, cada una con su propia lectura del lugar, y elige una o guárdalas todas. En Android también puedes hacer la foto con los botones de volumen (Ajustes > Botones de volumen).
 - **Tres composiciones de exportación.** Solo la foto, una banda de sonido con los valores medidos o un póster con el nombre del estilo.
 - **Cuatro recortes.** La proporción original, un cuadrado 1:1 centrado, un vertical 4:5 centrado y un 9:16 para historias.
 - **Tres niveles de calidad.** Estándar (hasta 2048 px en el lado largo), Alta (hasta 4096 px) y Máxima (hasta el tamaño nativo del sensor), según el tamaño del original y los límites del dispositivo.
@@ -99,6 +102,10 @@ servidores.
 [Política de privacidad](https://sonoglitch.mainshai.com/es/privacy/) · Web: [sonoglitch.mainshai.com](https://sonoglitch.mainshai.com/es/) · Soporte: **sonoglitch@mainshai.com**.
 
 ## Novedades
+
+**1.2.0** (2026-12-04): mantén el disparador para una ráfaga de cuatro fotos y elige la mejor o guárdalas todas; tres
+estilos nuevos, Mosaic, Chladni y Bleed; un ajuste Respuesta de los sensores que elige lo rápido que el efecto sigue al
+lugar; y en Android la pantalla de la cámara ya no se queda sin memoria en los móviles más lentos.
 
 **1.1.0** (2026-12-03): linterna, zoom con pellizco y botón 1×/2×, temporizador de 3 o 10 s y una cuadrícula de
 tercios opcional en la cámara; importa una foto de tu galería y dale cualquier estilo; una demo que enseña el efecto

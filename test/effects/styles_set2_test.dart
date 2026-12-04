@@ -10,8 +10,12 @@ import 'package:sonoglitch/effects/style_definition.dart';
 
 import 'effect_renderer_test.dart' show difference, pixels, testImage;
 
-const _ids = {'bleed', 'kaleido', 'mosaic'};
+const _ids = {'kaleido', 'mosaic'};
 final _styles = kRegisteredStyles.where((style) => _ids.contains(style.id));
+// Their effect is born from noise alone: the bands only reshape it, so band
+// responses are measured over an active-noise baseline, and a trail (which
+// drags highlights along the shake by contract) is checked in styles_b_test.
+const _gatedStyles = {'kaleido', 'mosaic'};
 
 double _luma(Uint8List data, int i) =>
     data[i] * 0.2126 + data[i + 1] * 0.7152 + data[i + 2] * 0.0722;
@@ -281,14 +285,28 @@ void main() {
       });
 
       test('each spectral band works alone and has its own response', () async {
+        final gated = _gatedStyles.contains(style.id);
+        // Gated styles: no band creates the effect, each band reshapes it.
+        final noise = gated ? 0.5 : 0.0;
+        final reference = gated
+            ? await _render(renderer, source, AmbientState(noise: noise))
+            : clean;
+        if (gated) {
+          final bandsOnly = await _render(
+            renderer,
+            source,
+            const AmbientState(bass: 1, mid: 1, treble: 1),
+          );
+          expect(difference(clean, bandsOnly), lessThanOrEqualTo(0.1));
+        }
         final bands = <Uint8List>[];
-        for (final state in const [
-          AmbientState(bass: 1),
-          AmbientState(mid: 1),
-          AmbientState(treble: 1),
+        for (final state in [
+          AmbientState(noise: noise, bass: 1),
+          AmbientState(noise: noise, mid: 1),
+          AmbientState(noise: noise, treble: 1),
         ]) {
           final rendered = await _render(renderer, source, state);
-          expect(difference(clean, rendered), greaterThan(1));
+          expect(difference(reference, rendered), greaterThan(1));
           bands.add(rendered);
         }
         for (var a = 0; a < bands.length; a++) {
@@ -374,23 +392,37 @@ void main() {
         'local brightness lift stays below 20 percent with no flat blocks',
         () async {
           for (final time in [0.0, 1.25, 17.3, 1000000.0]) {
-            final output = await _render(
-              renderer,
-              source,
-              const AmbientState(
-                noise: 1,
-                light: 0.9,
-                motion: 1,
-                bass: 1,
-                mid: 1,
-                treble: 1,
-                seed: 0.71,
-              ),
-              time: time,
+            const moving = AmbientState(
+              noise: 1,
+              light: 0.9,
+              motion: 1,
+              bass: 1,
+              mid: 1,
+              treble: 1,
+              seed: 0.71,
             );
+            final output = await _render(renderer, source, moving, time: time);
+            // A trail drags existing highlights along the shake, so the lift
+            // of Kaleido and Mosaic is measured without motion here and with
+            // their actual trail taps in styles_b_test.dart.
+            final still = _gatedStyles.contains(style.id)
+                ? await _render(
+                    renderer,
+                    source,
+                    const AmbientState(
+                      noise: 1,
+                      light: 0.9,
+                      bass: 1,
+                      mid: 1,
+                      treble: 1,
+                      seed: 0.71,
+                    ),
+                    time: time,
+                  )
+                : output;
             for (var i = 0; i < output.length; i += 4) {
               expect(
-                _luma(output, i),
+                _luma(still, i),
                 lessThanOrEqualTo(_luma(clean, i) * 1.2 + 1),
               );
             }
